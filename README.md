@@ -1,0 +1,35 @@
+# Projector
+
+A Windows app for browsing an offline film and series library and playing it in your own player. It is built to
+feel like walking into a cinema, not scrolling a web page.
+
+- **Lobby.** A projector dial over a field of light. Turn it toward Movies, TV, Moods, Eras and years, Continue,
+  Surprise me or the Booth.
+- **Rooms.** Each direction is a full-screen room, entered with an iris cut and tinted by the mood and era of the
+  title in focus.
+- **Era load sequence.** Pressing Play pulls the title's box from a shelf of its era: film reel, VHS, LaserDisc,
+  DVD, Blu-ray or 4K. The media goes into the machine, the camera flies into the screen, and your player opens the
+  file.
+- **Your library as it is.** Kodi-style folders, several drives, NFO files and the artwork already in your folders.
+  Messy file names are cleaned up.
+- **Details and artwork** from TMDB with your own free key, saved locally so they still show offline.
+- **Trakt sync.** Watched marks go both ways, plus a watchlist shelf, ratings and "watching now".
+- **Controls.** Mouse, keyboard and Xbox controller.
+
+## Get started
+
+Build it (Rust and WebView2 needed, no Tauri CLI):
+
+```
+cd projector-app/src-tauri
+cargo build --release
+```
+
+Run `target/release/projector.exe` and add your folders in the Booth. Setup, keys, Trakt and the source layout
+are covered in [projector-app/README.md](projector-app/README.md).
+
+## In this repo
+
+- `projector-app/`: the app (Rust backend in `src-tauri/`, interface in `ui/`)
+- `projector-picks.html`, `projector-mood-engine.html`, `projector-screening-room.html`: design previews that
+  open in any browser
