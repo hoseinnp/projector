@@ -1,0 +1,479 @@
+//! Library scanning: finds films and series in Kodi-style or messy folders,
+//! reads NFO files and local artwork, and keeps watched state across rescans.
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use walkdir::WalkDir;
+
+#[derive(Serialize, Deserialize, Clone, Default, Debug)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Episode {
+    pub id: String,
+    pub season: u32,
+    pub episode: u32,
+    pub title: String,
+    pub path: String,
+    pub size: u64,
+    pub state: String,
+    pub last_played: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Default, Debug)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Item {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+    pub original_title: String,
+    pub year: u32,
+    pub plot: String,
+    pub tagline: String,
+    pub genres: Vec<String>,
+    pub rating: f32,
+    pub runtime: u32,
+    pub director: String,
+    pub cast: Vec<String>,
+    pub studio: String,
+    pub mpaa: String,
+    pub folder: String,
+    pub path: String,
+    pub size: u64,
+    pub resolution: String,
+    pub poster: String,
+    pub fanart: String,
+    pub tmdb_id: String,
+    pub imdb_id: String,
+    pub tmdb_tried: bool,
+    pub episodes: Vec<Episode>,
+    pub state: String,
+    pub last_played: u64,
+    pub added: u64,
+    pub source: String,
+}
+
+const VIDEO: &[&str] = &[
+    "mkv", "mp4", "m4v", "avi", "mov", "wmv", "ts", "m2ts", "mpg", "mpeg", "webm", "vob", "iso", "divx", "flv",
+];
+
+fn re(cell: &'static OnceLock<Regex>, pat: &str) -> &'static Regex {
+    cell.get_or_init(|| Regex::new(pat).expect("valid regex"))
+}
+static EP: OnceLock<Regex> = OnceLock::new();
+static YEAR: OnceLock<Regex> = OnceLock::new();
+static JUNK: OnceLock<Regex> = OnceLock::new();
+static SEASON_DIR: OnceLock<Regex> = OnceLock::new();
+static PART: OnceLock<Regex> = OnceLock::new();
+static RES: OnceLock<Regex> = OnceLock::new();
+static IMDB: OnceLock<Regex> = OnceLock::new();
+
+fn ep_re() -> &'static Regex {
+    re(&EP, r"(?i)(?:^|[\. _\-\[(])s(\d{1,2})[\. _\-]?e(\d{1,3})|(?:^|[\. _\-\[(])(\d{1,2})x(\d{2,3})(?:[\. _\-\])]|$)")
+}
+fn year_re() -> &'static Regex {
+    re(&YEAR, r"^(.*)[\s\._\-\(\[]+((?:19|20)\d{2})(?:[\)\]\s\._\-]|$)")
+}
+fn junk_re() -> &'static Regex {
+    re(&JUNK, r"(?i)[\s\.\-_\[(](2160p|1080p|1080i|720p|576p|480p|4k|uhd|bluray|blu-ray|bdrip|brrip|bdremux|remux|webrip|web-dl|webdl|web|hdtv|dvdrip|dvd|hdrip|x264|x265|h\.?264|h\.?265|hevc|avc|xvid|proper|repack|extended|unrated|imax|criterion|multi|hdr|dv|atmos|dts|ac3|aac)([\s\.\-_\])]|$).*$")
+}
+fn season_dir_re() -> &'static Regex {
+    re(&SEASON_DIR, r"(?i)^(season|series|staffel|saison|temporada)[\s\._\-]*\d+$|^s\d{1,2}$|^specials$")
+}
+fn part_re() -> &'static Regex {
+    re(&PART, r"(?i)[\s\._\-\[(](cd|part|pt|disc|disk)[\s\._\-]?\d")
+}
+fn res_re() -> &'static Regex {
+    re(&RES, r"(?i)(2160p|4k|uhd|1080p|1080i|720p|576p|480p)")
+}
+fn imdb_re() -> &'static Regex {
+    re(&IMDB, r"tt\d{7,9}")
+}
+
+/// Stable id for a path, so watched state survives rescans.
+pub fn id_of(key: &str) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in key.to_lowercase().bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    format!("{h:016x}")
+}
+
+fn clean(t: &str) -> String {
+    let t = junk_re().replace(&format!("{t} "), "").into_owned();
+    let t: String = t.chars().map(|c| if c == '.' || c == '_' { ' ' } else { c }).collect();
+    let t = t.trim().trim_matches(|c: char| c == '-' || c == '[' || c == '(' || c.is_whitespace());
+    t.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// "The.Thing.1982.1080p.BluRay" -> ("The Thing", 1982); "Heat (1995)" -> ("Heat", 1995)
+pub fn parse_name(name: &str) -> (String, u32) {
+    if let Some(c) = year_re().captures(name) {
+        let t = clean(&c[1]);
+        if !t.is_empty() {
+            return (t, c[2].parse().unwrap_or(0));
+        }
+    }
+    (clean(name), 0)
+}
+
+fn resolution(name: &str) -> String {
+    match res_re().find(name).map(|m| m.as_str().to_lowercase()) {
+        Some(r) if r == "4k" || r == "uhd" || r == "2160p" => "2160p".into(),
+        Some(r) => r,
+        None => String::new(),
+    }
+}
+
+fn unescape(s: &str) -> String {
+    let s = s.trim();
+    let s = s.strip_prefix("<![CDATA[").and_then(|x| x.strip_suffix("]]>")).unwrap_or(s);
+    s.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&#39;", "'")
+}
+
+fn tags(xml: &str, tag: &str) -> Vec<String> {
+    let r = Regex::new(&format!(r"(?s)<{tag}(?:\s[^>]*)?>(.*?)</{tag}>")).expect("tag regex");
+    r.captures_iter(xml).map(|c| unescape(&c[1])).filter(|s| !s.is_empty()).collect()
+}
+fn tag(xml: &str, t: &str) -> String {
+    tags(xml, t).into_iter().next().unwrap_or_default()
+}
+
+/// Reads the Kodi NFO fields we use. Unknown or missing tags are left empty.
+fn read_nfo(item: &mut Item, path: &Path) -> bool {
+    let Ok(xml) = fs::read_to_string(path) else { return false };
+    let t = tag(&xml, "title");
+    if !t.is_empty() {
+        item.title = t;
+        item.source = "nfo".into();
+    }
+    item.original_title = tag(&xml, "originaltitle");
+    if let Ok(y) = tag(&xml, "year").parse::<u32>() {
+        item.year = y;
+    } else if let Some(y) = tag(&xml, "premiered").get(0..4).and_then(|y| y.parse().ok()) {
+        item.year = y;
+    }
+    item.plot = tag(&xml, "plot");
+    item.tagline = tag(&xml, "tagline");
+    item.runtime = tag(&xml, "runtime").trim().parse().unwrap_or(0);
+    item.mpaa = tag(&xml, "mpaa").replace("Rated ", "");
+    item.genres = tags(&xml, "genre").into_iter().flat_map(|g| g.split(['/', ','].as_ref()).map(|s| s.trim().to_string()).collect::<Vec<_>>()).filter(|g| !g.is_empty()).collect();
+    item.director = tags(&xml, "director").join(", ");
+    item.studio = tag(&xml, "studio");
+    item.cast = tags(&xml, "actor").iter().map(|a| tag(a, "name")).filter(|n| !n.is_empty()).take(8).collect();
+    let rating = tag(&xml, "value");
+    let rating = if rating.is_empty() { tag(&xml, "rating") } else { rating };
+    item.rating = rating.parse().unwrap_or(0.0);
+    for u in Regex::new(r#"(?s)<uniqueid[^>]*type="(\w+)"[^>]*>(.*?)</uniqueid>"#).expect("uid").captures_iter(&xml) {
+        match &c_str(&u, 1).to_lowercase()[..] {
+            "tmdb" => item.tmdb_id = unescape(&u[2]),
+            "imdb" => item.imdb_id = unescape(&u[2]),
+            _ => {}
+        }
+    }
+    if item.tmdb_id.is_empty() {
+        item.tmdb_id = tag(&xml, "tmdbid");
+    }
+    if item.imdb_id.is_empty() {
+        item.imdb_id = imdb_re().find(&xml).map(|m| m.as_str().to_string()).unwrap_or_default();
+    }
+    true
+}
+fn c_str<'a>(c: &'a regex::Captures, i: usize) -> &'a str {
+    c.get(i).map(|m| m.as_str()).unwrap_or("")
+}
+
+fn first_existing(dir: &Path, names: &[String]) -> String {
+    for n in names {
+        let p = dir.join(n);
+        if p.is_file() {
+            return p.to_string_lossy().into_owned();
+        }
+    }
+    String::new()
+}
+fn art_names(stem: Option<&str>, kind: &str, shared_folder: bool) -> Vec<String> {
+    let mut v = Vec::new();
+    for ext in ["jpg", "png", "jpeg", "webp"] {
+        if let Some(s) = stem {
+            v.push(format!("{s}-{kind}.{ext}"));
+        }
+        if !shared_folder {
+            match kind {
+                "poster" => ["poster", "folder", "cover", "movie"].iter().for_each(|n| v.push(format!("{n}.{ext}"))),
+                _ => ["fanart", "backdrop", "background", "landscape"].iter().for_each(|n| v.push(format!("{n}.{ext}"))),
+            }
+        }
+    }
+    v
+}
+
+fn is_video(p: &Path) -> bool {
+    p.extension().and_then(|e| e.to_str()).map(|e| VIDEO.contains(&e.to_lowercase().as_str())).unwrap_or(false)
+}
+fn skip_dir(name: &str) -> bool {
+    let n = name.to_lowercase();
+    n.starts_with('.') || matches!(n.as_str(), "extras" | "featurettes" | "behind the scenes" | "deleted scenes" | "trailers" | "sample" | "samples" | "$recycle.bin" | "system volume information" | "subs" | "subtitles")
+}
+
+pub fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+/// A series is watched when every episode is, started when any one is.
+pub fn roll_up(it: &mut Item) {
+    if it.episodes.is_empty() {
+        return;
+    }
+    let all = it.episodes.iter().all(|e| e.state == "watched");
+    let any = it.episodes.iter().any(|e| e.state != "unwatched");
+    it.state = if all { "watched" } else if any { "started" } else { "unwatched" }.into();
+}
+
+struct Video {
+    path: PathBuf,
+    size: u64,
+}
+
+/// Walks every root, groups video files into films and series, and carries over
+/// watched state and fetched metadata from the previous library.
+pub fn scan(roots: &[String], old: &[Item]) -> Vec<Item> {
+    let mut videos: Vec<Video> = Vec::new();
+    for root in roots {
+        let walker = WalkDir::new(root).max_depth(8).into_iter().filter_entry(|e| e.depth() == 0 || !e.file_type().is_dir() || !skip_dir(&e.file_name().to_string_lossy()));
+        for e in walker.flatten() {
+            if !e.file_type().is_file() || !is_video(e.path()) {
+                continue;
+            }
+            let size = e.metadata().map(|m| m.len()).unwrap_or(0);
+            let lname = e.file_name().to_string_lossy().to_lowercase();
+            if (lname.contains("sample") && size < 400_000_000) || lname.contains("-trailer") {
+                continue;
+            }
+            videos.push(Video { path: e.path().to_path_buf(), size });
+        }
+    }
+    let root_set: Vec<PathBuf> = roots.iter().map(PathBuf::from).collect();
+    let mut per_dir: HashMap<PathBuf, usize> = HashMap::new();
+    for v in &videos {
+        let name = v.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        if !part_re().is_match(&name) && ep_re().find(&name).is_none() {
+            *per_dir.entry(v.path.parent().unwrap_or(Path::new("")).to_path_buf()).or_default() += 1;
+        }
+    }
+
+    let mut movies: HashMap<String, Item> = HashMap::new();
+    let mut shows: HashMap<String, Item> = HashMap::new();
+    for v in &videos {
+        let fname = v.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let stem = v.path.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let dir = v.path.parent().unwrap_or(Path::new("")).to_path_buf();
+        if let Some(c) = ep_re().captures(&fname) {
+            let (s, e) = match (c.get(1), c.get(2)) {
+                (Some(s), Some(e)) => (s.as_str().parse().unwrap_or(0), e.as_str().parse().unwrap_or(0)),
+                _ => (c_str(&c, 3).parse().unwrap_or(0), c_str(&c, 4).parse().unwrap_or(0)),
+            };
+            let dname = dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            let mut show_dir = if season_dir_re().is_match(&dname) { dir.parent().unwrap_or(&dir).to_path_buf() } else { dir.clone() };
+            let before = &stem[..c.get(0).map(|m| m.start()).unwrap_or(0)];
+            let loose = root_set.iter().any(|r| r == &show_dir);
+            let key = if loose {
+                format!("{}|{}", show_dir.to_string_lossy(), clean(before).to_lowercase())
+            } else {
+                show_dir.to_string_lossy().into_owned()
+            };
+            let show = shows.entry(key.clone()).or_insert_with(|| {
+                let (t, y) = if loose { parse_name(before) } else { parse_name(&show_dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()) };
+                let mut it = Item { id: id_of(&key), kind: "show".into(), title: t, year: y, folder: show_dir.to_string_lossy().into_owned(), source: "filename".into(), ..Default::default() };
+                if !loose {
+                    let nfo = show_dir.join("tvshow.nfo");
+                    if nfo.is_file() {
+                        read_nfo(&mut it, &nfo);
+                    }
+                    it.poster = first_existing(&show_dir, &art_names(None, "poster", false));
+                    it.fanart = first_existing(&show_dir, &art_names(None, "fanart", false));
+                } else {
+                    show_dir = dir.clone();
+                    let _ = &show_dir;
+                }
+                it
+            });
+            let after = &stem[c.get(0).map(|m| m.end()).unwrap_or(stem.len())..];
+            show.size += v.size;
+            if show.resolution.is_empty() {
+                show.resolution = resolution(&fname);
+            }
+            show.episodes.push(Episode {
+                id: id_of(&v.path.to_string_lossy()),
+                season: s,
+                episode: e,
+                title: clean(after.trim_start_matches(|c: char| c == '.' || c == '-' || c == '_' || c == ' ')),
+                path: v.path.to_string_lossy().into_owned(),
+                size: v.size,
+                ..Default::default()
+            });
+            continue;
+        }
+        // films: one per folder, unless several unrelated films share a folder
+        let shared = per_dir.get(&dir).copied().unwrap_or(0) > 1 || root_set.iter().any(|r| r == &dir);
+        let key = if shared { v.path.with_extension("").to_string_lossy().into_owned() } else { dir.to_string_lossy().into_owned() };
+        let key = if shared && part_re().is_match(&fname) { part_re().split(&key).next().unwrap_or(&key).to_string() } else { key };
+        if let Some(m) = movies.get_mut(&key) {
+            m.size += v.size;
+            continue;
+        }
+        let base_name = if shared { stem.clone() } else { dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| stem.clone()) };
+        let (t, y) = parse_name(&base_name);
+        let (t, y) = if y == 0 && !shared {
+            let (t2, y2) = parse_name(&stem);
+            if y2 > 0 { (t2, y2) } else { (t, y) }
+        } else {
+            (t, y)
+        };
+        let mut it = Item {
+            id: id_of(&key),
+            kind: "movie".into(),
+            title: t,
+            year: y,
+            folder: dir.to_string_lossy().into_owned(),
+            path: v.path.to_string_lossy().into_owned(),
+            size: v.size,
+            resolution: resolution(&format!("{fname} {base_name}")),
+            source: "filename".into(),
+            ..Default::default()
+        };
+        for nfo in [dir.join(format!("{stem}.nfo")), dir.join("movie.nfo")] {
+            if (nfo.file_name().map(|n| n == "movie.nfo").unwrap_or(false) && shared) || !nfo.is_file() {
+                continue;
+            }
+            if read_nfo(&mut it, &nfo) {
+                break;
+            }
+        }
+        it.poster = first_existing(&dir, &art_names(Some(&stem), "poster", shared));
+        it.fanart = first_existing(&dir, &art_names(Some(&stem), "fanart", shared));
+        movies.insert(key, it);
+    }
+
+    let prev: HashMap<&str, &Item> = old.iter().map(|i| (i.id.as_str(), i)).collect();
+    let t = now();
+    let mut out: Vec<Item> = movies.into_values().chain(shows.into_values()).collect();
+    for it in out.iter_mut() {
+        it.episodes.sort_by_key(|e| (e.season, e.episode));
+        it.episodes.dedup_by_key(|e| (e.season, e.episode));
+        if let Some(p) = prev.get(it.id.as_str()) {
+            it.state = p.state.clone();
+            it.last_played = p.last_played;
+            it.added = p.added;
+            it.tmdb_tried = p.tmdb_tried;
+            let fill = |a: &mut String, b: &String| {
+                if a.is_empty() {
+                    *a = b.clone()
+                }
+            };
+            fill(&mut it.poster, &p.poster);
+            fill(&mut it.fanart, &p.fanart);
+            fill(&mut it.plot, &p.plot);
+            fill(&mut it.tagline, &p.tagline);
+            fill(&mut it.director, &p.director);
+            fill(&mut it.tmdb_id, &p.tmdb_id);
+            fill(&mut it.imdb_id, &p.imdb_id);
+            fill(&mut it.mpaa, &p.mpaa);
+            if it.genres.is_empty() {
+                it.genres = p.genres.clone();
+            }
+            if it.cast.is_empty() {
+                it.cast = p.cast.clone();
+            }
+            if it.rating == 0.0 {
+                it.rating = p.rating;
+            }
+            if it.runtime == 0 {
+                it.runtime = p.runtime;
+            }
+            if it.source == "filename" && p.source == "tmdb" {
+                it.title = p.title.clone();
+                if p.year > 0 {
+                    it.year = p.year;
+                }
+                it.source = "tmdb".into();
+            }
+            let eps: HashMap<&str, &Episode> = p.episodes.iter().map(|e| (e.id.as_str(), e)).collect();
+            for e in it.episodes.iter_mut() {
+                if let Some(pe) = eps.get(e.id.as_str()) {
+                    e.state = pe.state.clone();
+                    e.last_played = pe.last_played;
+                    if e.title.is_empty() {
+                        e.title = pe.title.clone();
+                    }
+                }
+            }
+        } else {
+            it.added = t;
+        }
+        if it.state.is_empty() {
+            it.state = "unwatched".into();
+        }
+        for e in it.episodes.iter_mut() {
+            if e.state.is_empty() {
+                e.state = "unwatched".into();
+            }
+        }
+    }
+    out.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()).then(a.year.cmp(&b.year)));
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names() {
+        assert_eq!(parse_name("The.Thing.1982.1080p.BluRay.x264"), ("The Thing".into(), 1982));
+        assert_eq!(parse_name("Heat (1995)"), ("Heat".into(), 1995));
+        assert_eq!(parse_name("Blade Runner 2049 (2017)"), ("Blade Runner 2049".into(), 2017));
+        assert_eq!(parse_name("Amelie_2001_[1080p]"), ("Amelie".into(), 2001));
+        assert_eq!(parse_name("Some Movie 720p WEB-DL"), ("Some Movie".into(), 0));
+        assert_eq!(parse_name("2001.A.Space.Odyssey.1968.1080p"), ("2001 A Space Odyssey".into(), 1968));
+    }
+
+    #[test]
+    fn episodes() {
+        assert!(ep_re().is_match("Chernobyl.S01E02.1080p.mkv"));
+        assert!(ep_re().is_match("The Office - 2x05 - Halloween.avi"));
+        assert!(!ep_re().is_match("Heat (1995).mkv"));
+    }
+
+    #[test]
+    fn scan_folders() {
+        let tmp = std::env::temp_dir().join(format!("projector-scan-{}", now()));
+        let mk = |p: &str| {
+            let f = tmp.join(p);
+            fs::create_dir_all(f.parent().unwrap()).unwrap();
+            fs::write(&f, b"x").unwrap();
+        };
+        mk("Films/Heat (1995)/Heat (1995).mkv");
+        fs::write(tmp.join("Films/Heat (1995)/movie.nfo"), "<movie><title>Heat</title><year>1995</year><genre>Crime</genre><genre>Thriller</genre><uniqueid type=\"tmdb\">949</uniqueid></movie>").unwrap();
+        mk("Films/Heat (1995)/poster.jpg");
+        mk("Films/The.Thing.1982.1080p.BluRay.mkv");
+        mk("Films/Alien.1979.mkv");
+        mk("Series/Chernobyl/Season 1/Chernobyl.S01E01.mkv");
+        mk("Series/Chernobyl/Season 1/Chernobyl.S01E02.mkv");
+        let roots = vec![tmp.join("Films").to_string_lossy().into_owned(), tmp.join("Series").to_string_lossy().into_owned()];
+        let items = scan(&roots, &[]);
+        let heat = items.iter().find(|i| i.title == "Heat").expect("heat");
+        assert_eq!(heat.year, 1995);
+        assert_eq!(heat.genres, vec!["Crime", "Thriller"]);
+        assert_eq!(heat.tmdb_id, "949");
+        assert!(heat.poster.ends_with("poster.jpg"));
+        assert!(items.iter().any(|i| i.title == "The Thing" && i.year == 1982 && i.resolution == "1080p"));
+        assert!(items.iter().any(|i| i.title == "Alien" && i.poster.is_empty()));
+        let ch = items.iter().find(|i| i.kind == "show").expect("show");
+        assert_eq!(ch.title, "Chernobyl");
+        assert_eq!(ch.episodes.len(), 2);
+        let _ = fs::remove_dir_all(&tmp);
+    }
+}

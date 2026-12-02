@@ -1,0 +1,226 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod library;
+mod tmdb;
+mod trakt;
+
+use library::{now, roll_up, Item};
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_dialog::DialogExt;
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Settings {
+    pub roots: Vec<String>,
+    pub tmdb_key: String,
+    pub laserdisc: bool,
+    pub sound: bool,
+    pub motion: bool,
+    pub trakt_id: String,
+    pub trakt_secret: String,
+}
+impl Default for Settings {
+    fn default() -> Self {
+        Settings { roots: vec![], tmdb_key: String::new(), laserdisc: true, sound: true, motion: true, trakt_id: String::new(), trakt_secret: String::new() }
+    }
+}
+
+#[derive(Default)]
+pub struct Data {
+    pub settings: Settings,
+    pub items: Vec<Item>,
+    pub dir: PathBuf,
+    pub trakt: trakt::Trakt,
+    /// the title the player has open, for Trakt's "watching now"
+    pub watching: Option<(String, Option<String>)>,
+}
+pub struct AppState(pub Mutex<Data>);
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Snapshot {
+    settings: Settings,
+    items: Vec<Item>,
+    art_dir: String,
+    trakt: trakt::View,
+}
+
+fn save(d: &Data) -> Result<(), String> {
+    fs::create_dir_all(&d.dir).map_err(|e| e.to_string())?;
+    let write = |name: &str, body: String| -> Result<(), String> {
+        // write then rename, so a crash mid-write never leaves a half library file
+        let tmp = d.dir.join(format!("{name}.tmp"));
+        fs::write(&tmp, body).map_err(|e| e.to_string())?;
+        fs::rename(&tmp, d.dir.join(name)).map_err(|e| e.to_string())
+    };
+    write("settings.json", serde_json::to_string_pretty(&d.settings).map_err(|e| e.to_string())?)?;
+    write("trakt.json", serde_json::to_string(&d.trakt).map_err(|e| e.to_string())?)?;
+    write("library.json", serde_json::to_string(&d.items).map_err(|e| e.to_string())?)
+}
+
+fn allow_dirs(app: &AppHandle, d: &Data) {
+    let scope = app.asset_protocol_scope();
+    for r in &d.settings.roots {
+        let _ = scope.allow_directory(r, true);
+    }
+    let _ = scope.allow_directory(d.dir.join("art"), true);
+}
+
+fn snapshot(d: &Data) -> Snapshot {
+    Snapshot { settings: d.settings.clone(), items: d.items.clone(), art_dir: d.dir.join("art").to_string_lossy().into_owned(), trakt: d.trakt.view() }
+}
+
+#[tauri::command]
+fn get_state(state: State<AppState>) -> Snapshot {
+    snapshot(&state.0.lock().unwrap())
+}
+
+#[tauri::command]
+fn set_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> Result<Snapshot, String> {
+    let mut d = state.0.lock().unwrap();
+    d.settings = settings;
+    allow_dirs(&app, &d);
+    save(&d)?;
+    Ok(snapshot(&d))
+}
+
+#[tauri::command]
+async fn pick_folder(app: AppHandle) -> Option<String> {
+    let picked = tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_title("Add a library folder").blocking_pick_folder()).await.ok()??;
+    picked.into_path().ok().map(|p| p.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+async fn scan_library(app: AppHandle) -> Result<Snapshot, String> {
+    let (roots, old) = {
+        let st = app.state::<AppState>();
+        let d = st.0.lock().unwrap();
+        (d.settings.roots.clone(), d.items.clone())
+    };
+    let items = tauri::async_runtime::spawn_blocking(move || library::scan(&roots, &old)).await.map_err(|e| e.to_string())?;
+    let st = app.state::<AppState>();
+    let mut d = st.0.lock().unwrap();
+    d.items = items;
+    allow_dirs(&app, &d);
+    save(&d)?;
+    Ok(snapshot(&d))
+}
+
+#[tauri::command]
+fn set_watch_state(app: AppHandle, state: State<AppState>, id: String, episode: Option<String>, value: String) -> Result<(), String> {
+    let mut d = state.0.lock().unwrap();
+    let it = d.items.iter_mut().find(|i| i.id == id).ok_or("not in library")?;
+    match &episode {
+        Some(eid) => {
+            let e = it.episodes.iter_mut().find(|e| &e.id == eid).ok_or("episode not found")?;
+            e.state = value.clone();
+            e.last_played = now();
+            roll_up(it);
+            it.last_played = now();
+        }
+        None => {
+            it.state = value.clone();
+            it.last_played = now();
+        }
+    }
+    trakt::changed(&app, &mut d, &id, episode.as_deref(), value == "watched");
+    save(&d)
+}
+
+/// Opens the file with Windows' default app and reports back when that player exits.
+#[tauri::command]
+fn play(app: AppHandle, state: State<AppState>, id: String, episode: Option<String>) -> Result<(), String> {
+    let path = {
+        let mut d = state.0.lock().unwrap();
+        let it = d.items.iter_mut().find(|i| i.id == id).ok_or("not in library")?;
+        let p = match &episode {
+            Some(eid) => {
+                let e = it.episodes.iter_mut().find(|e| &e.id == eid).ok_or("episode not found")?;
+                if e.state == "unwatched" {
+                    e.state = "started".into();
+                }
+                e.last_played = now();
+                e.path.clone()
+            }
+            None => it.path.clone(),
+        };
+        if it.state == "unwatched" {
+            it.state = "started".into();
+        }
+        it.last_played = now();
+        save(&d)?;
+        p
+    };
+    if !PathBuf::from(&path).is_file() {
+        return Err("The file isn't there any more. Its drive may be offline.".into());
+    }
+    trakt::scrobble(&app, &mut state.0.lock().unwrap(), &id, episode.as_deref(), "start", 0);
+    std::thread::spawn(move || {
+        use std::os::windows::process::CommandExt;
+        let t0 = std::time::Instant::now();
+        // shortcut: `start /WAIT` returns early when the player hands off to an already-open instance; the UI then asks later instead
+        let status = std::process::Command::new("cmd").raw_arg(format!("/C start \"\" /WAIT \"{path}\"")).creation_flags(0x0800_0000).status();
+        let secs = t0.elapsed().as_secs();
+        if secs >= 15 {
+            trakt::scrobble(&app, &mut app.state::<AppState>().0.lock().unwrap(), &id, episode.as_deref(), "pause", secs);
+        }
+        let _ = app.emit("player-closed", serde_json::json!({ "id": id, "episode": episode, "seconds": secs, "ok": status.map(|s| s.success()).unwrap_or(false) }));
+    });
+    Ok(())
+}
+
+#[tauri::command]
+fn reveal(path: String) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    std::process::Command::new("explorer").raw_arg(format!("/select,\"{path}\"")).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn fetch_metadata(app: AppHandle) -> Result<(), String> {
+    tmdb::enrich(app).await
+}
+
+#[tauri::command]
+async fn trakt_connect(app: AppHandle) -> Result<serde_json::Value, String> {
+    trakt::connect(app).await
+}
+
+#[tauri::command]
+async fn trakt_disconnect(app: AppHandle) -> Result<(), String> {
+    trakt::disconnect(app).await
+}
+
+#[tauri::command]
+async fn trakt_sync(app: AppHandle) -> Result<Snapshot, String> {
+    trakt::sync(app.clone()).await?;
+    Ok(snapshot(&app.state::<AppState>().0.lock().unwrap()))
+}
+
+#[tauri::command]
+fn trakt_rate(app: AppHandle, state: State<AppState>, id: String, rating: u8) -> Result<(), String> {
+    trakt::rate(&app, &mut state.0.lock().unwrap(), &id, rating)
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            // files edited in Notepad may start with a byte order mark, which serde_json rejects
+            let read = |name: &str| fs::read_to_string(dir.join(name)).ok().map(|s| s.trim_start_matches('\u{feff}').to_string());
+            let settings = read("settings.json").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+            let items = read("library.json").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+            let trakt = read("trakt.json").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+            let d = Data { settings, items, dir, trakt, watching: None };
+            allow_dirs(app.handle(), &d);
+            app.manage(AppState(Mutex::new(d)));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![get_state, set_settings, pick_folder, scan_library, set_watch_state, play, reveal, fetch_metadata, trakt_connect, trakt_disconnect, trakt_sync, trakt_rate])
+        .run(tauri::generate_context!())
+        .expect("error while running Projector");
+}
