@@ -1,0 +1,740 @@
+import { api, on, art, win, inApp, FAM, famOf, MOODS, nextUp, epCode, runtime, esc, posterHTML } from './data.js';
+import { sceneSVG, ERA, eraOf, BADGE, GATE } from './scenes.js';
+import { SFX, unlock, setSound } from './sound.js';
+import { playSequence, loading, skip, cancel } from './load.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const frag = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+let L = { settings: { roots: [] }, items: [], trakt: { user: '', watchlist: [], ratings: {}, pending: 0 } };
+const motion = () => L.settings.motion !== false;
+const byId = id => L.items.find(i => i.id === id);
+const films = () => L.items.filter(i => i.kind === 'movie');
+const shows = () => L.items.filter(i => i.kind === 'show');
+const era = it => eraOf(it, L.settings.laserdisc);
+const sortTitle = t => t.toLowerCase().replace(/^(the|a|an) /, '');
+const byTitle = (a, b) => sortTitle(a.title).localeCompare(sortTitle(b.title));
+const inProgress = () => L.items.filter(i => i.state === 'started').sort((a, b) => b.lastPlayed - a.lastPlayed);
+const pool = () => L.items.filter(i => i.state !== 'watched');
+
+// ---------- title bar ----------
+const ICON = {
+  min: '<svg viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor"/></svg>',
+  max: '<svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg>',
+  close: '<svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg>',
+  play: '<svg viewBox="0 0 10 10"><path d="M1.5 0.5v9l8-4.5z" fill="currentColor"/></svg>',
+};
+$('#bar').innerHTML = `<span class="mark" data-tauri-drag-region>${GATE}</span><span data-tauri-drag-region>Projector</span><span class="crumb" data-tauri-drag-region></span><div class="grow" data-tauri-drag-region></div>
+  <button class="wb" tabindex="-1" data-w="min" aria-label="Minimize">${ICON.min}</button><button class="wb" tabindex="-1" data-w="max" aria-label="Maximize">${ICON.max}</button><button class="wb x" tabindex="-1" data-w="close" aria-label="Close">${ICON.close}</button>`;
+$('#bar').addEventListener('click', e => { const w = e.target.closest('[data-w]')?.dataset.w; if (w && win) ({ min: () => win.minimize(), max: () => win.toggleMaximize(), close: () => win.close() })[w](); });
+const crumb = name => { $('#bar .crumb').innerHTML = name ? `/ <b>${esc(name)}</b>` : ''; };
+async function toggleFull() { if (win) win.setFullscreen(!(await win.isFullscreen())); else if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
+
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3600); }
+
+// ---------- rooms and the cut between them ----------
+const rooms = {}, hist = [];
+let cur = null, busy = false;
+function room(id, def) { def.id = id; def.el = frag(`<section class="room ${id}"></section>`); $('#stage').append(def.el); rooms[id] = def; def.build?.(); return def; }
+const dirtyAll = () => Object.values(rooms).forEach(r => r.dirty = true);
+
+async function go(id, arg, { back = false, origin = null } = {}) {
+  if (busy) return;
+  const next = rooms[id], prev = cur;
+  if (prev && !back) hist.push({ id: prev.id, arg: prev.arg, focus: document.activeElement });
+  prev?.leave?.();
+  next.arg = arg;
+  next.enter?.(arg, back);
+  crumb(next.name);
+  next.el.classList.add('on');
+  cur = next;
+  if (prev && prev !== next) {
+    busy = true;
+    SFX.cut();
+    prev.el.style.zIndex = 1; next.el.style.zIndex = 2;
+    if (motion()) {
+      const o = origin || { x: innerWidth / 2, y: innerHeight / 2 };
+      prev.el.animate([{ transform: 'none', filter: 'brightness(1) blur(0)' }, { transform: 'scale(1.06)', filter: 'brightness(0) blur(8px)' }], { duration: 560, easing: 'cubic-bezier(.65,0,.35,1)' });
+      await next.el.animate([{ clipPath: `circle(0% at ${o.x}px ${o.y}px)`, transform: 'scale(1.08)' }, { clipPath: `circle(150% at ${o.x}px ${o.y}px)`, transform: 'none' }], { duration: 860, easing: 'cubic-bezier(.7,0,.2,1)' }).finished;
+    } else await next.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 }).finished;
+    if (cur !== prev) prev.el.classList.remove('on');
+    prev.el.style.zIndex = next.el.style.zIndex = '';
+    busy = false;
+  }
+  next.shown?.(back);
+}
+function back() {
+  if (modal.open) return modal.close();
+  if (busy) return;
+  if (cur.back?.()) return;
+  const h = hist.pop();
+  if (!h) return;
+  SFX.back();
+  go(h.id, h.arg, { back: true }).then(() => { if (h.focus?.isConnected && cur.el.contains(h.focus)) h.focus.focus({ preventScroll: true }); });
+}
+const centre = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+
+// ---------- input: keys, gamepad, mouse ----------
+let kbd = false;
+function setKbd(v) {
+  if (kbd === v) return; kbd = v;
+  document.body.classList.toggle('mouse-idle', v);
+  if (v) document.activeElement?.classList.add('kf'); else $$('.kf').forEach(e => e.classList.remove('kf'));
+}
+document.addEventListener('focusin', e => { if (kbd) e.target.classList?.add('kf'); });
+document.addEventListener('focusout', e => e.target.classList?.remove('kf'));
+let idleT;
+document.addEventListener('mousemove', e => { if (Math.abs(e.movementX) + Math.abs(e.movementY) < 2) return; setKbd(false); document.body.classList.remove('mouse-idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('mouse-idle'), 3000); });
+document.addEventListener('pointerdown', () => unlock());
+document.addEventListener('wheel', e => { if (!modal.open && !loading()) cur?.wheel?.(Math.sign(e.deltaY || e.deltaX), e); }, { passive: true });
+
+const focusables = scope => $$('button, input, [tabindex="0"]', scope).filter(e => !e.disabled && e.tabIndex >= 0 && e.getClientRects().length);
+function spatial(dir, scope) {
+  const a = document.activeElement, list = focusables(scope);
+  if (!scope.contains(a) || a === scope) { list[0]?.focus({ preventScroll: true }); return !!list[0]; }
+  const r = a.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let best = null, bs = Infinity;
+  for (const e of list) {
+    if (e === a) continue;
+    const q = e.getBoundingClientRect(), dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy;
+    const main = { left: -dx, right: dx, up: -dy, down: dy }[dir];
+    if (main <= 4) continue;
+    const s = main + (dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx)) * 2.2;
+    if (s < bs) { bs = s; best = e; }
+  }
+  if (!best) return false;
+  best.focus({ preventScroll: true });
+  if (best.closest('.list, .folders')) best.scrollIntoView({ block: 'nearest', behavior: motion() ? 'smooth' : 'auto' });
+  return true;
+}
+function act(k) {
+  if (loading()) { if (k === 'back') cancel(); else if (k === 'ok' || k === 'alt') skip(); return; }
+  if (busy) return;
+  const scope = modal.open ? $('#modal') : cur.el;
+  if (!modal.open && cur.key?.(k)) return;
+  if (k === 'back') return back();
+  if (k === 'start') return modal.open || go('lobby');
+  if (k === 'ok' || k === 'alt') { const a = document.activeElement; if (scope.contains(a) && a !== scope) { a.click(); } else spatial('down', scope); return; }
+  if (['left', 'right', 'up', 'down'].includes(k) && spatial(k, scope)) SFX.tick();
+}
+const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Enter: 'ok', ' ': 'alt', Escape: 'back', Backspace: 'back', PageUp: 'pgup', PageDown: 'pgdn', Home: 'home', End: 'end' };
+document.addEventListener('keydown', e => {
+  unlock();
+  if (e.key === 'F11') { e.preventDefault(); return toggleFull(); }
+  const k = KEYS[e.key];
+  if (e.target.tagName === 'INPUT') {
+    if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.target.blur(); (e.target.closest('.panel') || cur.el).querySelector('[data-after-input]')?.focus(); }
+    else if (k === 'up' || k === 'down') { e.preventDefault(); setKbd(true); spatial(k, cur.el); }
+    return;
+  }
+  if (!k) { if (e.key.length === 1 && /\w/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) cur?.letter?.(e.key.toLowerCase()); return; }
+  e.preventDefault();
+  setKbd(true);
+  act(k);
+});
+// Xbox layout: A ok, B back, X play, Y lobby, bumpers page, Start lobby
+const PAD = { 0: 'ok', 1: 'back', 2: 'alt', 3: 'start', 4: 'pgup', 5: 'pgdn', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+let padHeld = {}, padNext = {}, padLoop = false;
+function pollPad(t) {
+  const p = [...(navigator.getGamepads?.() || [])].find(Boolean);
+  if (p) {
+    const held = {};
+    p.buttons.forEach((b, i) => { if (b.pressed && PAD[i]) held[PAD[i]] = 1; });
+    const [x = 0, y = 0] = p.axes;
+    if (x < -.55) held.left = 1; if (x > .55) held.right = 1; if (y < -.55) held.up = 1; if (y > .55) held.down = 1;
+    for (const k in held) {
+      const repeat = ['left', 'right', 'up', 'down', 'pgup', 'pgdn'].includes(k);
+      if (!padHeld[k]) { padNext[k] = t + 380; setKbd(true); act(k); }
+      else if (repeat && t > padNext[k]) { padNext[k] = t + 110; act(k); }
+    }
+    padHeld = held;
+  }
+  requestAnimationFrame(pollPad);
+}
+addEventListener('gamepadconnected', () => { if (!padLoop) { padLoop = true; requestAnimationFrame(pollPad); } toast('Controller connected.'); });
+
+// ---------- shared pieces ----------
+const hints = list => `<div class="hints">${list.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('')}</div>`;
+const badge = it => `<div class="badge">${BADGE[era(it)]}<span>${ERA[era(it)].name.toUpperCase()}${it.year ? ' · ' + it.year : ''}</span></div>`;
+const typeOf = it => FAM[famOf(it)].type;
+const long = t => t.length > 24 ? ' long' : '';
+function metaLine(it) {
+  const bits = [];
+  if (it.kind === 'show') {
+    const seasons = new Set(it.episodes.map(e => e.season)).size, n = nextUp(it);
+    bits.push(`<b>${seasons} season${seasons === 1 ? '' : 's'}</b>`, `${it.episodes.length} episodes`);
+    if (n && it.state === 'started') bits.push(`Next <b>${epCode(n)}</b>`);
+  } else {
+    if (it.year) bits.push(`<b>${it.year}</b>`);
+    if (it.runtime) bits.push(runtime(it.runtime));
+  }
+  if (it.rating) bits.push(`★ ${it.rating.toFixed(1)}`);
+  if (it.state === 'watched') bits.push('<b style="color:var(--amber)">Watched</b>');
+  return bits.map(b => `<span>${b}</span>`).join('');
+}
+function cardHTML(it, i) {
+  let st = '';
+  if (it.state === 'watched') st = '<span class="st watched"></span>';
+  else if (it.kind === 'show' && it.state === 'started') { const n = nextUp(it); if (n) st = `<span class="next">Next ${epCode(n)}</span>`; }
+  else if (it.state === 'started') st = '<i class="prog"></i>';
+  return `<button class="card" data-i="${i}" aria-label="${esc(it.title)}">${posterHTML(it)}${st}</button>`;
+}
+// two stacked backdrops so a new one can fade over the old
+function backdrop(bg, it) {
+  const [a, b] = $$('img', bg), next = a.classList.contains('on') ? b : a, prev = next === a ? b : a;
+  const src = art(it?.fanart || it?.poster || '');
+  if (!src) { a.classList.remove('on'); b.classList.remove('on'); return; }
+  if (prev.classList.contains('on') && prev.getAttribute('src') === src) return;
+  next.style.filter = it.fanart ? '' : 'blur(2.4rem) saturate(1.3) brightness(.7)';
+  next.onload = () => { next.classList.add('on'); prev.classList.remove('on'); };
+  next.src = src;
+}
+const reveal = (el, dy = '.6rem') => motion() && el.animate([{ opacity: 0, transform: `translateY(${dy})` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.16,1,.3,1)' });
+
+let pending = null; // what the player is showing, for the "Finished it?" question
+async function playItem(it, ep) {
+  if (it.kind === 'show' && !ep) ep = nextUp(it);
+  if (it.kind === 'show' && !ep) return toast('No episodes found for this series.');
+  SFX.select();
+  const same = L.items.filter(x => x.id !== it.id && era(x) === era(it)).map(x => x.title);
+  const r = await playSequence(it, ep, { laserdisc: L.settings.laserdisc, motion: motion(), titles: shuffle(same), launch: () => api.play(it.id, ep?.id) });
+  if (r.error) return toast(r.error);
+  if (!r.launched) return;
+  if (!motion()) toast(`Playing ${it.title}${ep ? ' ' + epCode(ep) : ''} in your player.`);
+  pending = { id: it.id, ep: ep?.id, t0: Date.now() };
+  if (it.state === 'unwatched') it.state = 'started';
+  if (ep && ep.state === 'unwatched') ep.state = 'started';
+  it.lastPlayed = Date.now() / 1000;
+  dirtyAll();
+}
+
+// ---------- lobby: the projector dial ----------
+const STOPS = [
+  ['movies', 'Movies', () => `${films().length} films`, 'Every film on your drives'],
+  ['tv', 'TV', () => `${shows().length} series`, 'Series, seasons and what comes next'],
+  ['moods', 'Moods', () => `${MOODS.length} moods`, 'Pick a feeling, not a title'],
+  ['eras', 'Eras and years', () => `${Object.keys(ERA).length - (L.settings.laserdisc ? 0 : 1)} formats`, 'From film reels to 4K'],
+  ['continue', 'Continue', () => `${inProgress().length} in progress`, 'Pick up where you left off'],
+  ['surprise', 'Surprise me', () => `${pool().length} unwatched`, 'Let the projector choose'],
+  ['booth', 'Booth', () => `${L.settings.roots.length} folder${L.settings.roots.length === 1 ? '' : 's'}`, 'Folders, details and switches'],
+];
+const ERA_HUE = { film: '#ffd38a', vhs: '#4f78ff', ld: '#ffb45a', dvd: '#2a5cff', br: '#1d6bff', k: '#ff8a3d' };
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function hue(hex, deg) {
+  let [r, g, b] = rgb(hex).map(v => v / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  let h = 0, s = 0; if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; }
+  h = (h * 60 + deg + 360) % 360; const c = (1 - Math.abs(2 * l - 1)) * Math.max(s, .55), x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+  const [R, G, B] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return [R, G, B].map(v => Math.round(clamp(v + m, 0, 1) * 255));
+}
+room('lobby', {
+  name: '', i: 0, rot: 0, feat: null,
+  build() {
+    const N = STOPS.length, ticks = [];
+    for (let j = 0; j < N * 8; j++) { const a = (j * 360 / (N * 8) - 90) * Math.PI / 180, major = j % 8 === 0, r1 = major ? 268 : 280; ticks.push(`<line x1="${320 + Math.cos(a) * r1}" y1="${320 + Math.sin(a) * r1}" x2="${320 + Math.cos(a) * 292}" y2="${320 + Math.sin(a) * 292}" stroke="#f3efe6" stroke-opacity="${major ? .8 : .28}" stroke-width="${major ? 2.4 : 1.2}"/>`); }
+    this.el.innerHTML = `<img class="fan" alt=""><img class="fan" alt=""><canvas class="lf"></canvas><div class="vig"></div>
+      <div class="dial"><svg viewBox="0 0 640 640"><defs><filter id="ng" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+        <radialGradient id="face"><stop offset=".55" stop-color="#0b0a0e" stop-opacity=".0"/><stop offset="1" stop-color="#0b0a0e" stop-opacity=".55"/></radialGradient></defs>
+        <circle cx="320" cy="320" r="300" fill="url(#face)" stroke="#f3efe6" stroke-opacity=".16"/><circle cx="320" cy="320" r="256" fill="none" stroke="#f3efe6" stroke-opacity=".1"/>
+        <g class="ticks">${ticks.join('')}</g>
+        <g class="needle"><path d="M320 320 L320 58" stroke="#ffb547" stroke-width="10" stroke-linecap="round" opacity=".5" filter="url(#ng)"/><path d="M320 320 L320 58" stroke="#ffb547" stroke-width="3.2" stroke-linecap="round"/><circle cx="320" cy="52" r="7" fill="#ffd38a"/>
+          <path d="M ${320 + Math.sin(-.16) * 300} ${320 - Math.cos(-.16) * 300} A 300 300 0 0 1 ${320 + Math.sin(.16) * 300} ${320 - Math.cos(.16) * 300}" fill="none" stroke="#ffb547" stroke-width="4" filter="url(#ng)"/></g>
+      </svg><div class="hub">${GATE}</div>
+      ${STOPS.map(([id, n], j) => { const a = (j * 360 / N - 90) * Math.PI / 180; return `<button class="stop" data-j="${j}" style="left:${18 + Math.cos(a) * 22.4}rem;top:${18 + Math.sin(a) * 19.8}rem">${n}</button>`; }).join('')}</div>
+      <div class="label"><h2></h2><p></p></div><div class="showing"></div>
+      ${hints([['◀ ▶', 'Turn'], ['Enter', 'Go'], ['F11', 'Full screen']])}`;
+    this.needle = $('.needle', this.el);
+    $$('.stop', this.el).forEach(b => {
+      b.onmouseenter = () => { if (!kbd) this.set(+b.dataset.j); };
+      b.onclick = () => { this.set(+b.dataset.j, true); this.enterStop(); };
+    });
+    this.cv = $('canvas', this.el); this.cx = this.cv.getContext('2d');
+    this.blobs = Array.from({ length: 30 }, (_, j) => ({ x: Math.random(), y: .1 + Math.random() * .8, r: .04 + Math.random() ** 2 * .13, c: j % 4, a: .1 + Math.random() * .26, ph: Math.random() * 6.3, sp: .2 + Math.random() * .6 }));
+    this.pal = [[255, 181, 71], [63, 210, 255], [255, 79, 163], [143, 122, 255]].map(c => ({ c: [...c], t: [...c] }));
+  },
+  set(j, quiet) {
+    j = (j + STOPS.length) % STOPS.length;
+    if (j !== this.i && !quiet) SFX.detent();
+    let delta = (j - this.i) * 360 / STOPS.length; delta = ((delta + 540) % 360) - 180;
+    this.rot += delta; this.i = j;
+    this.needle.style.transform = `rotate(${this.rot}deg)`;
+    $$('.stop', this.el).forEach((b, k) => b.classList.toggle('on', k === j));
+    const [, n, count, line] = STOPS[j];
+    $('.label h2', this.el).textContent = n;
+    $('.label p', this.el).innerHTML = `${esc(line)}<b>${esc(count())}</b>`;
+    reveal($('.label', this.el), '.3rem');
+  },
+  enterStop() { SFX.select(); go(STOPS[this.i][0], null, { origin: centre($('.hub', this.el)) }); },
+  key(k) {
+    if (k === 'left' || k === 'up') { this.set(this.i - 1); return true; }
+    if (k === 'right' || k === 'down') { this.set(this.i + 1); return true; }
+    if (k === 'ok') { this.enterStop(); return true; }
+    if (k === 'back' || k === 'start') return true;
+    return false;
+  },
+  wheel(d) { this.set(this.i + d); },
+  feature() {
+    const list = inProgress().concat(L.items.filter(i => i.fanart)).concat(L.items);
+    if (!list.length) { $('.showing', this.el).innerHTML = ''; return; }
+    this.feat = list[Math.floor(Math.random() * Math.min(list.length, 12))];
+    const it = this.feat, f = FAM[famOf(it)];
+    [f.acc, hue(f.acc, 45), hue(f.acc, -55), ERA_HUE[era(it)]].forEach((c, j) => this.pal[j].t = Array.isArray(c) ? c : rgb(c));
+    $('.showing', this.el).innerHTML = `Now showing<b>${esc(it.title)}${it.year ? ' (' + it.year + ')' : ''}</b>`;
+    const [a, b] = $$('.fan', this.el), nx = a.classList.contains('on') ? b : a, pv = nx === a ? b : a;
+    const src = art(it.fanart || it.poster);
+    if (src) { nx.onload = () => { nx.classList.add('on'); pv.classList.remove('on'); }; nx.src = src; } else { a.classList.remove('on'); b.classList.remove('on'); }
+  },
+  draw(t) {
+    if (cur !== this) { this.raf = 0; return; }
+    const { cv, cx } = this, W = cv.width = Math.round(innerWidth / 2), H = cv.height = Math.round(innerHeight / 2);
+    cx.fillStyle = '#050508'; cx.fillRect(0, 0, W, H); cx.globalCompositeOperation = 'lighter';
+    this.pal.forEach(p => p.c = p.c.map((v, j) => v + (p.t[j] - v) * .02));
+    const s = t / 1000;
+    for (const b of this.blobs) {
+      const x = (b.x + Math.sin(s * .05 * b.sp + b.ph) * .06) * W, y = (b.y + Math.cos(s * .04 * b.sp + b.ph) * .05) * H, r = b.r * Math.max(W, H) * (1 + Math.sin(s * .3 + b.ph) * .05);
+      const [R, G, B] = this.pal[b.c].c.map(Math.round), al = b.a * (.75 + Math.sin(s * .5 * b.sp + b.ph) * .25);
+      const g = cx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(${R},${G},${B},${al})`); g.addColorStop(.72, `rgba(${R},${G},${B},${al * .8})`); g.addColorStop(1, `rgba(${R},${G},${B},0)`);
+      cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill();
+    }
+    cx.globalCompositeOperation = 'source-over';
+    this.raf = requestAnimationFrame(tt => this.draw(tt));
+  },
+  enter() { if (!L.items.length) this.i = STOPS.length - 1; this.set(this.i, true); this.feature(); clearInterval(this.ft); this.ft = setInterval(() => this.feature(), 16000); },
+  shown(back) {
+    if (!this.raf) this.raf = requestAnimationFrame(t => this.draw(t));
+    $('.hub', this.el).focus?.();
+    if (!back && motion()) {
+      SFX.open();
+      $('.dial svg', this.el).animate([{ opacity: 0, transform: 'scale(.92) rotate(-8deg)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 1200, easing: 'cubic-bezier(.16,1,.3,1)' });
+      $$('.stop', this.el).forEach((b, k) => b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: 300 + k * 70, fill: 'backwards' }));
+    }
+  },
+  leave() { clearInterval(this.ft); },
+});
+
+// ---------- browse rooms: one screen, a rail of posters, a row of shelves ----------
+function browse(id, name, base, chips, opts = {}) {
+  return room(id, {
+    name, chip: 0, i: 0, list: [],
+    build() {
+      this.el.style.setProperty('--room', base);
+      this.el.innerHTML = `<div class="bg"><div class="base"></div>${opts.world ? '<div class="world"><div class="scene"></div><div class="scr"><img alt=""></div></div>' : ''}<img alt=""><img alt=""><div class="tint"></div><div class="scrim"></div></div>
+        <div class="info"></div><div class="chips"></div><div class="rail"><div class="track"></div></div><div class="vig"></div>
+        ${hints([['Enter', 'Details'], ['Space', 'Play'], ['▲', 'Shelves'], ['Esc', 'Lobby']])}`;
+      this.track = $('.track', this.el); this.chipsEl = $('.chips', this.el); this.info = $('.info', this.el);
+      this.track.addEventListener('focusin', e => { const c = e.target.closest('.card'); if (c) this.setI(+c.dataset.i, kbd || this.edge(c)); });
+      this.track.addEventListener('mouseover', e => { const c = e.target.closest('.card'); if (c && !kbd && document.activeElement !== c) c.focus({ preventScroll: true }); });
+      this.track.addEventListener('click', e => { const c = e.target.closest('.card'); if (c) this.open(+c.dataset.i, c); });
+      this.chipsEl.addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) this.setChip(+c.dataset.c); });
+      if (opts.world) addEventListener('resize', () => this.fit());
+    },
+    edge(c) { const r = c.getBoundingClientRect(); return r.right > innerWidth - 2 * rem() || r.left < 0; },
+    enter(arg, back) {
+      if (arg?.chip != null && !back) this.chip = arg.chip;
+      if (!back || this.dirty) this.render(back);
+      if (opts.world) this.fit();
+    },
+    shown() { if (!this.el.contains(document.activeElement)) this.focusCard() || $('.chip.sel', this.el)?.focus(); },
+    fit() { const w = $('.world', this.el); if (w) w.style.transform = `scale(${Math.max(innerWidth / 1600, innerHeight / 900)})`; },
+    render(keep) {
+      const prevId = keep ? this.list[this.i]?.id : null;
+      this.dirty = false;
+      const C = chips();
+      this.chip = clamp(this.chip, 0, C.length - 1);
+      this.chipsEl.innerHTML = C.map((c, j) => `<button class="chip${j === this.chip ? ' sel' : ''}" data-c="${j}"${c.acc ? ` style="--c:${c.acc}"` : ''}>${c.acc ? '<span class="dot"></span>' : ''}${c.icon || ''}${esc(c.label)}</button>`).join('') + '<span class="count"></span>';
+      const c = C[this.chip];
+      this.list = c.list();
+      if (c.acc) this.el.style.setProperty('--room', `color-mix(in srgb, ${c.acc} 16%, #060608)`);
+      if (opts.world) $('.world .scene', this.el).innerHTML = sceneSVG(c.era), this.screen(c.era);
+      $('.count', this.chipsEl).textContent = `${this.list.length} title${this.list.length === 1 ? '' : 's'}`;
+      this.track.innerHTML = this.list.length ? this.list.map(cardHTML).join('') : '';
+      $('.rail', this.el).querySelector('.none')?.remove();
+      if (!this.list.length) $('.rail', this.el).insertAdjacentHTML('beforeend', `<p class="none">${esc(c.empty || 'Nothing on this shelf yet.')}</p>`);
+      this.cards = $$('.card', this.track);
+      const j = prevId ? this.list.findIndex(x => x.id === prevId) : -1;
+      this.i = -1;
+      this.setI(j >= 0 ? j : 0, true);
+    },
+    screen(e) { const s = ERA[e].screen, scr = $('.world .scr', this.el); Object.assign(scr.style, { left: s[0] + 'px', top: s[1] + 'px', width: s[2] + 'px', height: s[3] + 'px', borderRadius: s[4] + 'px' }); },
+    setI(i, recentre) {
+      const it = this.list[i];
+      if (!it) { this.info.innerHTML = `<div class="kicker"><i></i>${esc(name)}</div><p class="empty">${esc(chips()[this.chip]?.empty || 'Nothing on this shelf yet.')}</p>`; backdrop($('.bg', this.el), null); return; }
+      if (recentre) this.track.style.transform = `translateX(${-(this.cards[i].offsetLeft - this.cards[0].offsetLeft)}px)`;
+      if (i === this.i) return;
+      this.cards[this.i]?.classList.remove('on'); this.cards[i].classList.add('on');
+      this.i = i;
+      const f = FAM[famOf(it)];
+      this.el.style.setProperty('--tint', f.acc);
+      this.info.innerHTML = `<div class="kicker"><i></i>${esc(f.name)}${it.kind === 'show' ? ' · Series' : ''}</div>${badge(it)}<h1 class="t-${f.type}${long(it.title)}">${esc(it.title)}</h1><div class="meta">${metaLine(it)}</div><p class="plot">${esc(it.plot)}</p>`;
+      reveal(this.info);
+      clearTimeout(this.bgT);
+      this.bgT = setTimeout(() => {
+        backdrop($('.bg', this.el), it);
+        if (opts.world) { const img = $('.world .scr img', this.el), src = art(it.fanart || it.poster); img.classList.remove('on'); if (src) { img.onload = () => img.classList.add('on'); img.src = src; } }
+      }, 140);
+    },
+    focusCard() { const c = this.cards?.[this.i]; if (c) { c.focus({ preventScroll: true }); this.setI(this.i, true); } return !!c; },
+    move(d) { if (!this.cards.length) return; const j = clamp(this.i + d, 0, this.cards.length - 1); if (j === this.i) return; this.cards[j].focus({ preventScroll: true }); this.setI(j, true); SFX.tick(); },
+    setChip(j, focusChip) {
+      const C = chips(); if (j < 0 || j >= C.length) return;
+      this.chip = j; SFX.detent(); this.render();
+      if (focusChip) $(`.chip[data-c="${j}"]`, this.chipsEl).focus({ preventScroll: true });
+      if (motion()) this.track.animate([{ opacity: 0, translate: '3rem 0' }, { opacity: 1, translate: '0 0' }], { duration: 500, easing: 'cubic-bezier(.16,1,.3,1)' });
+    },
+    open(i, card) { const it = this.list[i]; if (!it) return; SFX.select(); go('detail', it, { origin: centre(card || this.cards[i]) }); },
+    key(k) {
+      const a = document.activeElement, onCard = a?.classList.contains('card'), onChip = a?.classList.contains('chip');
+      if (onCard) {
+        if (k === 'left' || k === 'right') return this.move(k === 'left' ? -1 : 1), true;
+        if (k === 'pgup' || k === 'pgdn') return this.move(k === 'pgup' ? -10 : 10), true;
+        if (k === 'home' || k === 'end') return this.move(k === 'home' ? -1e9 : 1e9), true;
+        if (k === 'up') return $('.chip.sel', this.el)?.focus(), SFX.tick(), true;
+        if (k === 'down') return true;
+        if (k === 'ok') return this.open(this.i), true;
+        if (k === 'alt') return playItem(this.list[this.i]), true;
+      }
+      if (onChip) {
+        if (k === 'left' || k === 'right') return this.setChip(this.chip + (k === 'left' ? -1 : 1), true), true;
+        if (k === 'pgup' || k === 'pgdn') return this.setChip(this.chip + (k === 'pgup' ? -1 : 1), true), true;
+        if (k === 'down') return this.focusCard(), SFX.tick(), true;
+        if (k === 'up') return true;
+      }
+      if (!onCard && !onChip && ['left', 'right', 'up', 'down', 'ok'].includes(k)) return this.focusCard() || $('.chip.sel', this.el)?.focus(), true;
+      if (k === 'pgup' || k === 'pgdn') return this.setChip(this.chip + (k === 'pgup' ? -1 : 1)), true;
+      return false;
+    },
+    wheel(d, e) { if (e.target.closest('.rail, .info')) this.move(d); },
+    letter(ch) { const j = this.list.findIndex(x => sortTitle(x.title).startsWith(ch)); if (j >= 0) { this.cards[j].focus({ preventScroll: true }); this.setI(j, true); SFX.tick(); } },
+  });
+}
+const added = (a, b) => b.added - a.added;
+const onWatchlist = i => L.trakt.watchlist.includes(i.id);
+// only once Trakt is connected
+const watchlistChip = list => L.trakt.user ? [{ label: 'Watchlist', list: () => list().filter(onWatchlist).sort(byTitle), empty: 'Nothing on your Trakt watchlist is in your library yet.' }] : [];
+browse('movies', 'Movies', '#1a0d08', () => [
+  { label: 'Recently added', list: () => films().sort(added) },
+  { label: 'Unwatched', list: () => films().filter(i => i.state !== 'watched').sort(added), empty: 'You have seen everything here. Impressive.' },
+  ...watchlistChip(films),
+  { label: 'A to Z', list: () => films().sort(byTitle) },
+  { label: 'By year', list: () => films().sort((a, b) => (a.year || 9999) - (b.year || 9999)) },
+  { label: 'Top rated', list: () => films().filter(i => i.rating).sort((a, b) => b.rating - a.rating), empty: 'Ratings arrive when details are fetched in the Booth.' },
+].map(c => ({ empty: 'No films yet. Add your folders in the Booth.', ...c })));
+browse('tv', 'TV', '#07101c', () => [
+  { label: 'Recently added', list: () => shows().sort(added) },
+  { label: 'A to Z', list: () => shows().sort(byTitle) },
+  { label: 'Still to watch', list: () => shows().filter(i => i.state !== 'watched').sort(byTitle) },
+  ...watchlistChip(shows),
+  { label: 'Finished', list: () => shows().filter(i => i.state === 'watched').sort(byTitle), empty: 'No finished series yet.' },
+].map(c => ({ empty: 'No series yet. Folders with S01E01-style files show up here.', ...c })));
+browse('continue', 'Continue', '#120f14', () => [
+  { label: 'Keep watching', list: inProgress, empty: 'Nothing in progress. Start something from the lobby.' },
+  { label: 'Up next', list: () => shows().filter(i => i.state === 'started' && nextUp(i)).sort((a, b) => b.lastPlayed - a.lastPlayed), empty: 'No series in progress.' },
+  { label: 'Recently watched', list: () => L.items.filter(i => i.state === 'watched').sort((a, b) => b.lastPlayed - a.lastPlayed), empty: 'Nothing marked watched yet.' },
+]);
+browse('moods', 'Moods', '#120a0c', () => MOODS.map(m => ({ label: m.name, acc: m.acc, empty: `Nothing in ${m.name.toLowerCase()} yet. Genres arrive with NFO files or the Booth's details.`, list: () => L.items.filter(i => FAM[famOf(i)].mood === m.k).sort((a, b) => (b.rating || 0) - (a.rating || 0) || byTitle(a, b)) })));
+browse('eras', 'Eras and years', '#08070a', () => Object.keys(ERA).filter(e => e !== 'ld' || L.settings.laserdisc).map(e => ({
+  label: ERA[e].years, icon: BADGE[e], era: e, empty: `No ${ERA[e].name} era titles in your library.`,
+  list: () => L.items.filter(i => era(i) === e).sort((a, b) => (a.year || 0) - (b.year || 0) || byTitle(a, b)),
+})), { world: true });
+
+// ---------- detail ----------
+room('detail', {
+  name: 'Details', season: 0,
+  build() { this.el.innerHTML = `<div class="bg"><div class="base"></div><img alt=""><img alt=""><div class="tint"></div><div class="scrim"></div></div><div class="body"></div><div class="vig"></div>${hints([['Enter', 'Choose'], ['Space', 'Play'], ['Esc', 'Back']])}`; },
+  enter(arg, back) {
+    const it = byId(arg?.id) || arg || L.items[0];
+    if (!it) return;
+    if (!back || this.dirty || this.it !== it) { if (this.it !== it) this.season = null; this.it = it; this.render(); }
+  },
+  shown() { if (!this.el.contains(document.activeElement)) $('.btn.play', this.el)?.focus({ preventScroll: true }); },
+  render() {
+    this.dirty = false;
+    const it = this.it, f = FAM[famOf(it)], show = it.kind === 'show', n = show ? nextUp(it) : null;
+    this.el.style.setProperty('--tint', f.acc);
+    this.el.classList.toggle('isshow', show);
+    backdrop($('.bg', this.el), it);
+    const people = [['Director', it.director], ['With', (it.cast || []).slice(0, 5).join(', ')], ['Studio', it.studio]].filter(p => p[1]);
+    if (show && this.season == null) this.season = n ? n.season : it.episodes[0]?.season || 1;
+    const seasons = show ? [...new Set(it.episodes.map(e => e.season))].sort((a, b) => a - b) : [];
+    $('.body', this.el).innerHTML = `<div class="col"><div class="kicker"><i></i>${show ? 'Series' : 'Film'} · ${esc(f.name)}</div>${badge(it)}
+      <h1 class="t-${f.type}${long(it.title)}">${esc(it.title)}</h1>${it.tagline ? `<p class="tag">${esc(it.tagline)}</p>` : ''}
+      <div class="meta">${[it.year, !show && runtime(it.runtime), it.rating && '★ ' + it.rating.toFixed(1), it.mpaa, it.resolution, show && `${it.episodes.length} episodes`, onWatchlist(it) && 'On your watchlist'].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div>
+      ${it.plot ? `<p class="plot">${esc(it.plot)}</p>` : ''}
+      ${people.length ? `<dl class="people">${people.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
+      <div class="acts"><button class="btn play" data-a="play">${ICON.play}${show && n ? 'Play ' + epCode(n) : 'Play'}</button>
+        ${show ? '' : `<button class="btn" data-a="watch">${it.state === 'watched' ? 'Mark unwatched' : 'Mark watched'}</button>`}
+        <button class="btn" data-a="folder">Show in folder</button></div>${L.trakt.user ? rateHTML(L.trakt.ratings[it.id] || 0) : ''}</div>
+      ${show ? `<div class="eps"><div class="seasons">${seasons.map(s => `<button class="chip${s === this.season ? ' sel' : ''}" data-s="${s}">${s === 0 ? 'Specials' : 'Season ' + s}</button>`).join('')}</div><div class="list">${it.episodes.filter(e => e.season === this.season).sort((a, b) => a.episode - b.episode).map(e => `<button class="ep ${e.state}${n && e.id === n.id ? ' next' : ''}" data-e="${e.id}"><code>${epCode(e)}</code><span>${esc(e.title || 'Episode ' + e.episode)}</span><em>${e.state === 'watched' ? '✓' : e.state === 'started' ? '◐' : ''}</em></button>`).join('')}</div></div>`
+        : `<div class="poster">${posterHTML(it, false)}</div>`}`;
+    const body = $('.body', this.el);
+    reveal($('.col', body), '1rem');
+    body.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.a === 'play') playItem(it);
+      else if (b.dataset.a === 'watch') this.mark(it, null, it.state === 'watched' ? 'unwatched' : 'watched');
+      else if (b.dataset.a === 'folder') api.reveal(it.path || it.folder).catch(e => toast(String(e)));
+      else if (b.dataset.r) this.rate(it, +b.dataset.r);
+      else if (b.dataset.s) { this.season = +b.dataset.s; SFX.detent(); this.render(); $(`.chip[data-s="${b.dataset.s}"]`, this.el).focus({ preventScroll: true }); }
+      else if (b.dataset.e) playItem(it, it.episodes.find(x => x.id === b.dataset.e));
+    };
+  },
+  async mark(it, ep, value) {
+    try { await api.watch(it.id, ep?.id, value); } catch (e) { return toast(String(e)); }
+    if (ep) { ep.state = value; const all = it.episodes.every(x => x.state === 'watched'); it.state = all ? 'watched' : it.episodes.some(x => x.state !== 'unwatched') ? 'started' : 'unwatched'; }
+    else it.state = value;
+    SFX.done(); dirtyAll();
+    if (cur !== this) return;
+    const f = document.activeElement?.dataset; this.render();
+    const again = f?.e ? $(`[data-e="${f.e}"]`, this.el) : f?.a ? $(`[data-a="${f.a}"]`, this.el) : null;
+    again?.focus({ preventScroll: true });
+  },
+  async rate(it, r) {
+    const v = L.trakt.ratings[it.id] === r ? 0 : r; // choosing your current rating again clears it
+    try { await api.traktRate(it.id, v); } catch (e) { return toast(String(e)); }
+    if (v) L.trakt.ratings[it.id] = v; else delete L.trakt.ratings[it.id];
+    SFX.detent();
+    if (cur !== this || this.it !== it) return;
+    this.render(); $(`[data-r="${r}"]`, this.el)?.focus({ preventScroll: true });
+  },
+  key(k) {
+    const a = document.activeElement;
+    if (k === 'alt') { const e = a?.dataset?.e; if (e) { const ep = this.it.episodes.find(x => x.id === e); this.mark(this.it, ep, ep.state === 'watched' ? 'unwatched' : 'watched'); } else playItem(this.it); return true; }
+    return false;
+  },
+});
+
+function rateHTML(r) {
+  return `<div class="rate"><span>Your rating</span><div class="stars" role="group" aria-label="Your rating on Trakt">${Array.from({ length: 10 }, (_, k) => `<button class="${k < r ? 'on' : ''}" data-r="${k + 1}" aria-label="${k + 1} out of 10" aria-pressed="${k + 1 === r}"></button>`).join('')}</div><b>${r ? r + ' / 10' : 'Not rated'}</b></div>`;
+}
+
+// ---------- surprise ----------
+room('surprise', {
+  name: 'Surprise me', chip: 0,
+  CH: [['Anything', () => true], ['Films', i => i.kind === 'movie'], ['Series', i => i.kind === 'show'], ['Under two hours', i => i.kind === 'movie' && i.runtime && i.runtime <= 120]],
+  build() {
+    this.el.style.setProperty('--room', '#0c0a10');
+    this.el.innerHTML = `<div class="bg"><div class="base"></div><img alt=""><img alt=""><div class="tint"></div><div class="scrim"></div></div>
+      <div class="slot"><div class="reel"></div></div><div class="col"></div><div class="vig"></div>${hints([['Space', 'Spin again'], ['Enter', 'Choose'], ['Esc', 'Lobby']])}`;
+  },
+  enter(arg, back) { if (!back) this.spin(); },
+  shown() { if (!this.el.contains(document.activeElement)) $('[data-a="play"]', this.el)?.focus({ preventScroll: true }); },
+  async spin() {
+    const f = this.CH[this.chip][1], list = pool().filter(f), all = list.length ? list : L.items.filter(f);
+    const col = $('.col', this.el), reel = $('.reel', this.el);
+    if (!all.length) { reel.innerHTML = ''; col.innerHTML = `<div class="kicker"><i></i>Surprise me</div><h1 class="t-wide">Nothing to pick</h1><p class="plot" style="margin-top:1.4rem;color:var(--dim)">Add folders in the Booth, then come back.</p>${this.chipsHTML()}`; return; }
+    const pick = all[Math.floor(Math.random() * all.length)], strip = shuffle(L.items).slice(0, 15).concat(pick);
+    this.pick = pick;
+    reel.innerHTML = strip.map(it => `<div>${posterHTML(it, false)}</div>`).join('');
+    const hpx = 34.5 * rem();
+    col.style.opacity = .25;
+    if (motion()) { SFX.spin(); await reel.animate([{ transform: 'translateY(0)', filter: 'blur(6px)' }, { filter: 'blur(3px)', offset: .7 }, { transform: `translateY(${-hpx * (strip.length - 1)}px)`, filter: 'blur(0)' }], { duration: 2400, easing: 'cubic-bezier(.15,.55,.1,1)', fill: 'forwards' }).finished.catch(() => {}); }
+    else reel.style.transform = `translateY(${-hpx * (strip.length - 1)}px)`;
+    if (this.pick !== pick) return;
+    SFX.select();
+    const fm = FAM[famOf(pick)];
+    this.el.style.setProperty('--tint', fm.acc);
+    backdrop($('.bg', this.el), pick);
+    col.style.opacity = 1;
+    col.innerHTML = `<div class="kicker"><i></i>The projector picked</div>${badge(pick)}<h1 class="t-${fm.type}${long(pick.title)}">${esc(pick.title)}</h1><div class="info" style="position:static;width:auto"><div class="meta">${metaLine(pick)}</div><p class="plot">${esc(pick.plot)}</p></div>
+      <div class="acts"><button class="btn play" data-a="play">${ICON.play}Play</button><button class="btn" data-a="details">Details</button><button class="btn" data-a="spin">Spin again</button></div>${this.chipsHTML()}`;
+    reveal(col, '1rem');
+    col.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.a === 'play') playItem(this.pick);
+      else if (b.dataset.a === 'details') go('detail', this.pick, { origin: centre(b) });
+      else if (b.dataset.a === 'spin') this.spin().then(() => $('[data-a="spin"]', this.el)?.focus({ preventScroll: true }));
+      else if (b.dataset.c) { this.chip = +b.dataset.c; this.spin().then(() => $(`[data-c="${this.chip}"]`, this.el)?.focus({ preventScroll: true })); }
+    };
+    if (!this.el.contains(document.activeElement)) $('[data-a="play"]', this.el).focus({ preventScroll: true });
+  },
+  chipsHTML() { return `<div class="chips">${this.CH.map(([n], j) => `<button class="chip${j === this.chip ? ' sel' : ''}" data-c="${j}">${n}</button>`).join('')}</div>`; },
+  key(k) { if (k === 'alt') { this.spin(); return true; } return false; },
+});
+
+// ---------- booth ----------
+const SWITCHES = [
+  ['laserdisc', 'LaserDisc era', 'Films from 1980 to 1990 load as LaserDiscs instead of VHS.'],
+  ['sound', 'Sound', 'Dial clicks, machine sounds and room cuts.'],
+  ['motion', 'Motion', 'Cinematic cuts and the load sequence. Off means quick fades and straight to play.'],
+];
+room('booth', {
+  name: 'Booth',
+  build() {
+    this.el.innerHTML = `<div class="head"><div class="kicker"><i></i>Projection booth</div><h1>Booth</h1></div>
+      <div class="rack">
+        <section class="panel"><h3>Reels · library folders</h3><div class="folders"></div>
+          <div class="row"><button class="btn small" data-a="add">Add folder</button><button class="btn small play" data-a="scan">Scan library</button></div><div class="status scanst"></div></section>
+        <section class="panel"><h3>Lens · details</h3>
+          <p class="note">Projector reads Kodi NFO files and the artwork already in your folders. For everything else it can ask TMDB with your own free API key. Posters and backdrops are saved locally, so they still show offline.</p>
+          <div class="field"><label for="tmdb">TMDB API key or read access token</label><input id="tmdb" type="password" spellcheck="false" autocomplete="off" placeholder="Paste your key"></div>
+          <div class="row"><button class="btn small play" data-a="fetch" data-after-input>Fetch details</button></div><div class="meter"><i></i></div><div class="status metast"></div></section>
+        <section class="panel"><h3>Trakt · sync</h3><div class="tk"></div><div class="status tkst"></div></section>
+        <section class="panel"><h3>Switches</h3>${SWITCHES.map(([k, n, d]) => `<button class="switch" role="switch" data-s="${k}"><span class="tog"></span><span><b>${n}</b><small>${d}</small></span></button>`).join('')}<div class="stats"></div></section>
+      </div>${hints([['Arrows', 'Move'], ['Enter', 'Choose'], ['Esc', 'Lobby']])}`;
+    this.el.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.a === 'add') this.add();
+      else if (b.dataset.a === 'scan') this.scan();
+      else if (b.dataset.a === 'fetch') this.fetch();
+      else if (b.dataset.a === 'tconnect') this.connect();
+      else if (b.dataset.a === 'tsync') this.sync();
+      else if (b.dataset.a === 'tout') this.disconnect();
+      else if (b.dataset.rm != null) this.remove(+b.dataset.rm);
+      else if (b.dataset.s) this.toggle(b.dataset.s);
+    });
+    $('#tmdb', this.el).addEventListener('change', e => this.save({ tmdbKey: e.target.value.trim() }));
+    this.el.addEventListener('change', e => { const k = { tkid: 'traktId', tksec: 'traktSecret' }[e.target.id]; if (k) this.save({ [k]: e.target.value.trim() }); });
+    on('trakt-auth', async p => {
+      this.code = null;
+      if (!p.ok) { this.renderTrakt(); $('.tkst', this.el).textContent = p.error; return SFX.error(); }
+      try { L = await api.state(); } catch (e) { toast(String(e)); }
+      this.renderTrakt(); toast(`Trakt connected as ${p.user}.`);
+      this.sync();
+    });
+    on('metadata-progress', p => {
+      $('.meter i', this.el).style.width = (p.total ? p.done / p.total * 100 : 100) + '%';
+      $('.metast', this.el).textContent = p.done < p.total ? `Fetching ${p.done + 1} of ${p.total}: ${p.title}` : 'Details are up to date.';
+    });
+  },
+  enter() { this.render(); },
+  shown() { if (!this.el.contains(document.activeElement)) $('[data-a="scan"]', this.el).focus({ preventScroll: true }); },
+  render() {
+    const s = L.settings;
+    $('.folders', this.el).innerHTML = s.roots.length ? s.roots.map((r, j) => `<div class="folder"><span title="${esc(r)}">${esc(r)}</span><button class="rm" data-rm="${j}" aria-label="Remove ${esc(r)}">✕</button></div>`).join('')
+      : '<p class="note">No folders yet. Add the drives or folders that hold your films and series. Kodi-style folders work as they are.</p>';
+    $('#tmdb', this.el).value = s.tmdbKey || '';
+    $$('.switch', this.el).forEach(b => b.setAttribute('aria-checked', String(!!s[b.dataset.s])));
+    const eps = shows().reduce((n, i) => n + i.episodes.length, 0);
+    this.renderTrakt();
+    $('.stats', this.el).innerHTML = [[films().length, 'Films'], [shows().length, 'Series'], [eps, 'Episodes'], [L.items.filter(i => i.state === 'watched').length, 'Watched']].map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join('');
+  },
+  renderTrakt() {
+    const t = L.trakt, s = L.settings, box = $('.tk', this.el);
+    const mode = t.user ? 'on' : this.code ? 'code' : 'off';
+    // rebuilt only when the mode changes, so typing in the fields never loses focus
+    if (mode !== this.tkMode) {
+      this.tkMode = mode;
+      box.innerHTML = mode === 'on' ? `<p class="note tkinfo"></p><div class="row"><button class="btn small play" data-a="tsync">Sync now</button><button class="btn small" data-a="tout">Disconnect</button></div>`
+        : mode === 'code' ? `<p class="note">On <b>trakt.tv/activate</b>, which just opened in your browser, enter this code:</p><div class="code"></div><p class="note">This panel updates once you approve.</p><div class="row"><button class="btn small" data-a="tconnect">New code</button></div>`
+        : `<p class="note">Keeps watched titles, your watchlist and ratings in step with Trakt. Create an API app at <b>trakt.tv/oauth/applications</b> with the redirect URI <b>urn:ietf:wg:oauth:2.0:oob</b>, then paste its two keys here.</p>
+          <div class="field"><label for="tkid">Client ID</label><input id="tkid" type="password" spellcheck="false" autocomplete="off" placeholder="Paste the client ID"></div>
+          <div class="field"><label for="tksec">Client secret</label><input id="tksec" type="password" spellcheck="false" autocomplete="off" placeholder="Paste the client secret"></div>
+          <div class="row"><button class="btn small play" data-a="tconnect" data-after-input>Connect</button></div>`;
+    }
+    if (mode === 'off') { $('#tkid', box).value = s.traktId || ''; $('#tksec', box).value = s.traktSecret || ''; }
+    if (mode === 'code') $('.code', box).textContent = this.code;
+    if (mode === 'on') $('.tkinfo', box).innerHTML = `Signed in as <b>${esc(t.user)}</b>. ${t.lastSync ? 'Last synced ' + new Date(t.lastSync * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '.' : 'Not synced yet.'}${t.pending ? ` ${t.pending} change${t.pending === 1 ? '' : 's'} waiting to send.` : ''}`;
+  },
+  async connect() {
+    const st = $('.tkst', this.el);
+    if (!inApp) return st.textContent = 'Trakt needs the desktop app.';
+    if (!L.settings.traktId || !L.settings.traktSecret) { st.textContent = 'Paste the client ID and secret first.'; return $('#tkid', this.el)?.focus(); }
+    st.textContent = 'Asking Trakt for a code…';
+    try { this.code = (await api.traktConnect()).userCode; st.textContent = ''; this.renderTrakt(); $('[data-a="tconnect"]', this.el).focus({ preventScroll: true }); }
+    catch (e) { st.textContent = String(e); SFX.error(); }
+  },
+  // quiet: the startup sync, which only speaks up when something goes wrong
+  async sync(quiet) {
+    if (this.syncing || !L.trakt.user) return;
+    const st = $('.tkst', this.el);
+    this.syncing = true; st.textContent = 'Syncing with Trakt…';
+    try {
+      L = await api.traktSync(); dirtyAll(); this.render();
+      if (cur !== this && cur.dirty) cur.render?.(true);
+      st.textContent = 'In step with Trakt.'; if (!quiet) SFX.done();
+    } catch (e) { st.textContent = String(e); if (quiet) toast(`Trakt: ${e}`); else SFX.error(); }
+    this.syncing = false;
+  },
+  async disconnect() {
+    try { await api.traktDisconnect(); L = await api.state(); } catch (e) { return toast(String(e)); }
+    dirtyAll(); this.render(); $('.tkst', this.el).textContent = 'Disconnected. Your watched marks stay here.';
+    $('[data-a="tconnect"]', this.el)?.focus({ preventScroll: true });
+  },
+  async save(patch) {
+    try { L = { ...L, ...(await api.setSettings({ ...L.settings, ...patch })) }; } catch (e) { toast(String(e)); }
+    setSound(L.settings.sound); document.body.classList.toggle('calm', !motion()); dirtyAll(); this.render();
+  },
+  async toggle(k) { const f = document.activeElement; await this.save({ [k]: !L.settings[k] }); SFX.detent(); f?.focus({ preventScroll: true }); },
+  async add() {
+    const p = await api.pickFolder().catch(e => toast(String(e)));
+    if (!inApp) return toast('Adding folders needs the desktop app.');
+    if (!p || L.settings.roots.includes(p)) return;
+    await this.save({ roots: [...L.settings.roots, p] });
+    this.scan();
+  },
+  async remove(j) { await this.save({ roots: L.settings.roots.filter((_, k) => k !== j) }); this.scan(); $('[data-a="add"]', this.el).focus({ preventScroll: true }); },
+  async scan() {
+    const st = $('.scanst', this.el); st.textContent = 'Scanning your folders…';
+    try {
+      L = await api.scan(); dirtyAll(); this.render();
+      st.textContent = `Found ${films().length} films and ${shows().length} series.`; SFX.done();
+      if (L.settings.tmdbKey && L.items.some(i => !i.tmdbTried)) this.fetch();
+    } catch (e) { st.textContent = String(e); SFX.error(); }
+  },
+  async fetch() {
+    const st = $('.metast', this.el);
+    if (!L.settings.tmdbKey) { st.textContent = 'Paste a TMDB key first. It is free at themoviedb.org under Settings, API.'; $('#tmdb', this.el).focus(); return; }
+    if (this.fetching) return;
+    this.fetching = true; st.textContent = 'Asking TMDB…';
+    try { await api.fetchMeta(); L = await api.state(); dirtyAll(); this.render(); SFX.done(); }
+    catch (e) { st.textContent = String(e); SFX.error(); }
+    this.fetching = false;
+  },
+});
+
+// ---------- "Finished it?" ----------
+const modal = {
+  open: false, ret: null,
+  show(html) { this.ret = document.activeElement; this.open = true; const m = $('#modal'); m.innerHTML = html; m.classList.add('on'); if (motion()) m.firstElementChild.animate([{ opacity: 0, transform: 'translateY(1.4rem) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.16,1,.3,1)' }); $('button', m)?.focus({ preventScroll: true }); },
+  close() { this.open = false; $('#modal').classList.remove('on'); $('#modal').innerHTML = ''; this.ret?.isConnected && this.ret.focus({ preventScroll: true }); },
+};
+function askFinished(id, epId) {
+  if (loading() || busy) return setTimeout(() => askFinished(id, epId), 500);
+  const it = byId(id); if (!it) return;
+  const ep = epId ? it.episodes.find(e => e.id === epId) : null;
+  const eps = ep ? [...it.episodes].sort((a, b) => a.season - b.season || a.episode - b.episode) : [];
+  const nx = ep ? eps[eps.indexOf(ep) + 1] : null;
+  const f = FAM[famOf(it)];
+  pending = null;
+  SFX.open();
+  modal.show(`<div class="ask" style="--tint:${f.acc}"><div class="kicker"><i></i>Back from the screen</div><h2 class="t-${f.type}">Finished ${esc(it.title)}${ep ? ' ' + epCode(ep) : ''}?</h2>
+    <p>${ep ? 'Mark the episode watched and Projector will line up the next one.' : 'Mark it watched and it moves off your Continue shelf.'}</p>
+    <div class="acts"><button class="btn play" data-a="yes">Yes, watched</button>${nx ? `<button class="btn" data-a="next">Watched, play ${epCode(nx)}</button>` : ''}<button class="btn" data-a="no">Not yet</button></div></div>`);
+  $('#modal').onclick = async e => {
+    const a = e.target.closest('button')?.dataset.a; if (!a) return;
+    modal.close();
+    if (a === 'no') return SFX.back();
+    try { await api.watch(it.id, ep?.id, 'watched'); } catch (err) { return toast(String(err)); }
+    if (ep) { ep.state = 'watched'; it.state = it.episodes.every(x => x.state === 'watched') ? 'watched' : 'started'; } else it.state = 'watched';
+    SFX.done(); dirtyAll();
+    if (cur.dirty) cur.render?.(true);
+    if (a === 'next') playItem(it, nx);
+  };
+}
+on('player-closed', p => {
+  // shortcut: some players hand the file to an already-open window and return at once; then ask when Projector gets focus back instead
+  if (p.seconds < 15) { if (pending) pending.waitFocus = true; return; }
+  askFinished(p.id, p.episode);
+});
+addEventListener('focus', () => { if (pending?.waitFocus && Date.now() - pending.t0 > 60000 && !modal.open && !loading()) askFinished(pending.id, pending.ep); });
+addEventListener('resize', () => { if (cur?.cards) cur.setI(cur.i, true); });
+
+// ---------- start ----------
+(async () => {
+  document.body.classList.toggle('web', !inApp);
+  try { L = await api.state(); } catch (e) { toast(String(e)); }
+  if (inApp && L.settings.roots.length && !L.items.length) try { L = await api.scan(); } catch (e) { toast(String(e)); }
+  setSound(L.settings.sound !== false);
+  document.body.classList.toggle('calm', !motion());
+  const q = new URLSearchParams(location.search);
+  await go(q.get('room') || 'lobby', q.get('item') ? byId(q.get('item')) || L.items[+q.get('item')] : null);
+  if (q.get('chip')) cur.setChip?.(+q.get('chip'));
+  if (q.get('play') != null) playItem(L.items[+q.get('play')]);
+  if (inApp) rooms.booth.sync(true);
+})();

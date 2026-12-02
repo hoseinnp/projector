@@ -1,0 +1,290 @@
+<title>Projector picks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion, hushed: a screening-room lightbox at night
+   IDEA a contact sheet on a lightbox: every option is a frame you mark with a grease pencil
+   PICTURE the frames themselves: drawn logos, lit lobby sets, format badges, era rooms
+   COLOUR near-black ground, warm paper ink, projector amber for picks
+   TYPE Archivo (wide, the app's own wordmark face) + Instrument Sans
+   LAYOUT title over a 3-up logo row, 2-up lobby and badge rows, era rows of label + two frames; phone stacks */
+:root{color-scheme:dark;--bg:#0b0a0d;--panel:#121115;--ink:#f3efe6;--mute:#a9a398;--line:rgba(243,239,230,.13);--acc:#ffb547}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.55 'Instrument Sans',system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+.band{padding-block:clamp(26px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1400px;margin:0 auto}
+h1{margin:0;font:700 clamp(34px,4.4vw,52px)/1.05 Archivo,system-ui,sans-serif;font-variation-settings:'wdth' 112;letter-spacing:-.02em}
+h2{margin:0 0 4px;font:650 clamp(22px,2.2vw,28px)/1.1 Archivo,system-ui,sans-serif;font-variation-settings:'wdth' 108;letter-spacing:-.01em}
+.lede{max-width:62ch;margin:14px 0 0;color:var(--mute)}
+.note{margin:0 0 18px;color:var(--mute);font-size:15px;max-width:70ch}
+.small{font-size:13px;color:var(--mute);margin-top:10px}
+section{border-top:1px solid var(--line)}
+.grid{display:grid;gap:16px}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))}
+.opt{position:relative;display:flex;flex-direction:column;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);text-align:left;cursor:pointer;overflow:hidden;font:inherit;transition:border-color .25s,transform .35s cubic-bezier(.16,1,.3,1)}
+.opt:hover{border-color:rgba(243,239,230,.35);transform:translateY(-2px)}
+.opt:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.opt[aria-pressed="true"]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.art{position:relative;aspect-ratio:16/9;background:#000;overflow:hidden}
+.art.logo{aspect-ratio:3/2;background:#0e0d11}
+.art.badges{aspect-ratio:auto;padding:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;background:#0e0d11}
+.art.badges>svg{position:static;display:block;width:100%;height:auto;border-radius:6px;background:#17161b}
+.art>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cap{display:flex;gap:12px;align-items:baseline;padding:12px 14px 14px}
+.cap .k{flex:none;width:24px;height:24px;display:grid;place-items:center;border:1px solid var(--line);border-radius:5px;font:600 13px/1 Archivo,sans-serif}
+.cap b{display:block;font-weight:600}
+.cap small{display:block;color:var(--mute);font-size:13.5px;line-height:1.4;margin-top:2px}
+.opt[aria-pressed="true"] .cap .k{background:var(--acc);border-color:var(--acc);color:#1a1207}
+.tag{position:absolute;z-index:2;top:10px;right:10px;padding:5px 9px;border-radius:999px;background:var(--acc);color:#1a1207;font:600 12.5px/1 'Instrument Sans',sans-serif;opacity:0;transform:scale(.85);transition:opacity .2s,transform .3s cubic-bezier(.16,1,.3,1)}
+.opt[aria-pressed="true"] .tag{opacity:1;transform:none}
+.art>svg.dialmini{inset:auto;left:50%;top:52%;width:22%;height:auto;transform:translate(-50%,-50%);opacity:.92;pointer-events:none}
+.era{display:grid;grid-template-columns:200px minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;padding-block:18px;border-top:1px solid var(--line)}
+.era:first-of-type{border-top:0}
+.era h3{margin:4px 0 2px;font:650 21px/1.1 Archivo,sans-serif;font-variation-settings:'wdth' 108}
+.era p{margin:0;color:var(--mute);font-size:14.5px}
+.era .yrs{display:inline-block;margin-top:8px;padding:3px 8px;border:1px solid var(--line);border-radius:999px;font:500 13px/1.3 'IBM Plex Mono',monospace;color:var(--ink);white-space:nowrap}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:rgba(11,10,13,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:12px max(5vw,16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(5vw,16px,env(safe-area-inset-left,0px))}
+.bar .in{max-width:1400px;margin:0 auto;display:flex;gap:14px;align-items:center}
+.chips{flex:1;display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:4px 9px;border-radius:999px;border:1px solid var(--line);font-size:13px;color:var(--mute);white-space:nowrap}
+.chip.on{border-color:rgba(255,181,71,.5);color:var(--ink)}
+.chip.on b{color:var(--acc);font-weight:600}
+.bar button{flex:none;height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 14px 'Instrument Sans',sans-serif;cursor:pointer}
+.bar button.primary{background:var(--ink);color:#0b0a0d;border-color:var(--ink)}
+.bar .msg{font-size:13px;color:var(--acc);min-width:0}
+@media(max-width:760px){.era{grid-template-columns:minmax(0,1fr)}.bar .in{flex-wrap:wrap}.chips{flex-basis:100%;max-height:64px;overflow:auto}body{padding-bottom:170px}}
+@media(prefers-reduced-motion:reduce){.opt,.tag{transition:none}}
+</style>
+
+<header class="band">
+  <h1>Logos and backgrounds</h1>
+  <p class="lede">Pick one frame in each row. Your picks collect in the bar at the bottom; copy them into the chat and I'll build the lobby and the era rooms around them.</p>
+  <p class="small">All artwork here is drawn for this preview. The format marks are in the spirit of each era, not the official logos.</p>
+</header>
+
+<section class="band" id="s-logo">
+  <h2>App logo</h2>
+  <p class="note">The mark on the lobby dial, the window title and the taskbar.</p>
+  <div class="grid g3" data-group="logo"></div>
+</section>
+
+<section class="band" id="s-lobby">
+  <h2>Lobby background</h2>
+  <p class="note">What sits behind the projector dial. The small dial shows where it lands.</p>
+  <div class="grid g2" data-group="lobby"></div>
+</section>
+
+<section class="band" id="s-badges">
+  <h2>Format badges</h2>
+  <p class="note">Shown on shelves, the detail screen and the loading transition.</p>
+  <div class="grid g2" data-group="badges"></div>
+</section>
+
+<section class="band" id="s-eras">
+  <h2>Era backgrounds</h2>
+  <p class="note">The room each era's shelf and player sit in. The film's release year picks the era.</p>
+  <div id="eras"></div>
+</section>
+
+<div class="bar" role="region" aria-label="Your picks">
+  <div class="in">
+    <div class="chips" id="chips"></div>
+    <span class="msg" id="msg" aria-live="polite"></span>
+    <button id="reset" type="button">Reset</button>
+    <button id="copy" class="primary" type="button">Copy picks</button>
+  </div>
+</div>
+
+<script>
+{
+let seed=1;const rnd=()=>(seed=seed*16807%2147483647)/2147483647,R=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(rnd()*a.length)],f=n=>n.toFixed(1);
+const lg=(id,stops,x2=0,y2=1)=>`<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o,c,a=1])=>`<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>`;
+const scene=(p,defs,body)=>`<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${[4,14,40,90].map(s=>`<filter id="${p}b${s}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="${s}"/></filter>`).join('')}<radialGradient id="${p}v" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".78"/></radialGradient>${defs}</defs>${body}<rect width="1600" height="900" fill="url(#${p}v)"/></svg>`;
+const glow=(p,cx,cy,rx,ry,c,o=.6,b=90)=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${c}" opacity="${o}" filter="url(#${p}b${b})"/>`;
+const beam=(p,pts,c,o=.18,b=14)=>`<polygon points="${pts}" fill="${c}" opacity="${o}" filter="url(#${p}b${b})"/>`;
+function dust(sx,sy,ax,ay,bx,by,n,c='#fff'){let s='';for(let i=0;i<n;i++){const t=Math.sqrt(rnd()),v=rnd(),tx=ax+(bx-ax)*v,ty=ay+(by-ay)*v;s+=`<circle cx="${f(sx+(tx-sx)*t)}" cy="${f(sy+(ty-sy)*t)}" r="${f(R(.8,2.8))}" fill="${c}" opacity="${f(R(.12,.6))}"/>`}return s}
+function spines(x,y,w,h,n,pal,gap=3,lab=true,vh=.1){let s='',cx=x;const sw=(w-gap*(n-1))/n;for(let i=0;i<n;i++){const hh=h*(1-R(0,vh));s+=`<rect x="${f(cx)}" y="${f(y+h-hh)}" width="${f(sw)}" height="${f(hh)}" fill="${pick(pal)}"/>`;if(lab)s+=`<rect x="${f(cx+sw*.25)}" y="${f(y+h-hh+hh*R(.15,.35))}" width="${f(sw*.5)}" height="${f(hh*R(.25,.45))}" fill="#fff" opacity=".16"/>`;cx+=sw+gap}return s}
+function hspines(x,y,w,h,n,pal,gap=2){let s='',cy=y;const sh=(h-gap*(n-1))/n;for(let i=0;i<n;i++){const ww=w*(1-R(0,.06));s+=`<rect x="${f(x)}" y="${f(cy)}" width="${f(ww)}" height="${f(sh)}" fill="${pick(pal)}"/><rect x="${f(x+ww*.12)}" y="${f(cy+sh*.35)}" width="${f(ww*R(.3,.55))}" height="${f(sh*.3)}" fill="#fff" opacity=".2"/>`;cy+=sh+gap}return s}
+function faces(x,y,cols,rows,cw,ch,g,pal){let s='';for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const X=x+c*(cw+g),Y=y+r*(ch+g);s+=`<rect x="${X}" y="${Y}" width="${cw}" height="${ch}" rx="2" fill="${pick(pal)}"/><rect x="${f(X+cw*.1)}" y="${f(Y+ch*.1)}" width="${f(cw*.8)}" height="${f(ch*.55)}" fill="${pick(pal)}" opacity=".85"/><rect x="${f(X+cw*.15)}" y="${f(Y+ch*.74)}" width="${f(cw*.7)}" height="${f(ch*.07)}" fill="#fff" opacity=".5"/>`}return s}
+function seats(y0,rows,c,rim){let s='';for(let r=0;r<rows;r++){const k=1+r*.5,y=y0+r*r*14+r*64,w=46*k,h=64*k,gap=10*k,n=Math.ceil(1760/(w+gap)),off=(r%2)*w/2;for(let i=0;i<n;i++){const x=-80+off+i*(w+gap);s+=`<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${f(12*k)}" fill="${c}"/><rect x="${f(x+5*k)}" y="${f(y)}" width="${f(w-10*k)}" height="${f(2.5*k)}" rx="1" fill="${rim}" opacity=".45"/>`}}return s}
+const reel=(cx,cy,r,c,hole,rim='#3a332d')=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}" stroke="${rim}" stroke-width="${f(r*.04)}"/>${[0,1,2,3,4].map(i=>{const a=(i*72-90)*Math.PI/180;return`<circle cx="${f(cx+Math.cos(a)*r*.55)}" cy="${f(cy+Math.sin(a)*r*.55)}" r="${f(r*.21)}" fill="${hole}"/>`}).join('')}<circle cx="${cx}" cy="${cy}" r="${f(r*.1)}" fill="${hole}"/>`;
+const car=(x,y,k,c)=>`<path d="M${x} ${y}h${150*k}q${18*k} 0 ${22*k} -${20*k}l${-8*k} -${16*k}q${-30*k} -${8*k} -${50*k} -${10*k}l${-26*k} -${26*k}h${-60*k}l${-24*k} ${26*k}q${-20*k} 2 ${-30*k} ${14*k}z" fill="${c}"/>`;
+
+/* ---------- lobby backgrounds ---------- */
+const SC={};
+SC.l1=()=>{seed=11;const p='l1';let w='';for(let y=40;y<800;y+=62)w+=`<line x1="0" y1="${y}" x2="1600" y2="${y}" stroke="#fff" stroke-opacity=".035" stroke-width="2"/>`;
+ return scene(p,lg(p+'w',[[0,'#1a1310'],[1,'#070505']])+`<clipPath id="${p}c"><rect x="660" y="250" width="500" height="290" rx="6"/></clipPath>`,
+ `<rect width="1600" height="900" fill="url(#${p}w)"/>${w}
+ <rect x="652" y="242" width="516" height="306" rx="10" fill="#050608" stroke="#2c2520" stroke-width="8"/>
+ <g clip-path="url(#${p}c)"><rect x="660" y="250" width="500" height="290" fill="#07080c"/>${glow(p,900,360,220,110,'#9fb8ff',.45,40)}<rect x="790" y="300" width="230" height="120" fill="#dfe7ff"/><g transform="translate(684,440) scale(.28)">${seats(0,3,'#020203','#9fb8ff')}</g></g>
+ ${beam(p,'640,558 640,590 1020,420 1020,300','#fff1d6',.2)}${dust(640,574,1020,300,1020,420,90,'#ffe9c4')}
+ ${glow(p,610,575,90,70,'#ffcf86',.55,40)}
+ ${reel(270,330,128,'#151312','#070606')}${reel(490,330,128,'#151312','#070606')}
+ <path d="M270 330 L190 470 M490 330 L560 470" stroke="#3a2f22" stroke-width="5"/>
+ <rect x="140" y="460" width="440" height="220" rx="18" fill="#1b1917"/><rect x="140" y="460" width="440" height="6" rx="3" fill="#ffcf86" opacity=".35"/>
+ ${[0,1,2,3,4,5].map(i=>`<rect x="${190+i*24}" y="${520}" width="10" height="90" rx="5" fill="#ff8a3d" opacity="${.35+i%2*.2}"/>`).join('')}
+ <rect x="575" y="545" width="80" height="58" rx="10" fill="#2a2725"/><circle cx="655" cy="574" r="18" fill="#fff4dc"/>
+ <rect x="0" y="770" width="1600" height="130" fill="#050404"/>`)};
+SC.l2=()=>{seed=22;const p='l2';let cur='';for(let x=0;x<340;x+=38)cur+=`<rect x="${x}" y="40" width="38" height="860" fill="${x/38%2?'#2a0a11':'#3b0e17'}"/><rect x="${1600-x-38}" y="40" width="38" height="860" fill="${x/38%2?'#2a0a11':'#3b0e17'}"/>`;
+ return scene(p,lg(p+'s',[[0,'#e7eeff'],[1,'#f6ece0']])+lg(p+'g',[[0,'#0c0810'],[1,'#040305']]),
+ `<rect width="1600" height="900" fill="url(#${p}g)"/>${glow(p,800,290,560,280,'#b7ccff',.33)}${cur}<rect x="330" y="40" width="940" height="60" fill="#22080e"/>
+ <rect x="390" y="120" width="820" height="340" fill="url(#${p}s)"/>${glow(p,800,290,380,150,'#ffffff',.25,40)}
+ ${beam(p,'640,-40 960,-40 1210,460 390,460','#dfe7ff',.07,40)}${dust(800,-40,390,460,1210,460,140,'#e8eeff')}
+ ${seats(540,5,'#070509','#c8d6ff')}`)};
+SC.l3=()=>{seed=33;const p='l3';let bulbs='';for(let x=262;x<=1338;x+=32)bulbs+=`<circle cx="${x}" cy="82" r="6" fill="#ffe3a3"/><circle cx="${x}" cy="228" r="6" fill="#ffe3a3"/>`;for(let y=114;y<=196;y+=32)bulbs+=`<circle cx="262" cy="${y}" r="6" fill="#ffe3a3"/><circle cx="1338" cy="${y}" r="6" fill="#ffe3a3"/>`;
+ const door=(x,c)=>`${beam(p,`${x},720 ${x+200},720 ${x+330},900 ${x-130},900`,c,.32,40)}<path d="M${x} 720V490a100 100 0 0 1 200 0V720z" fill="url(#${p}d${c.slice(1)})"/><path d="M${x} 720V490a100 100 0 0 1 200 0V720" fill="none" stroke="#c9a35a" stroke-width="4"/>${glow(p,x+100,560,140,170,c,.35,40)}`;
+ const dg=c=>lg(p+'d'+c.slice(1),[[0,c],[1,'#120a0e']]);
+ return scene(p,lg(p+'w',[[0,'#1c0c18'],[1,'#0b0509']])+dg('#ffb547')+dg('#4fd1ff')+dg('#ff4f9a')+`<pattern id="${p}cp" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="40" height="40" fill="#2a0d1c"/><rect width="20" height="40" fill="#320f22"/></pattern>`,
+ `<rect width="1600" height="900" fill="url(#${p}w)"/>${glow(p,800,150,640,130,'#ffc56b',.35)}
+ <rect x="250" y="70" width="1100" height="170" rx="10" fill="#120a10" stroke="#c9a35a" stroke-width="3"/>${bulbs}
+ <text x="800" y="178" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="800" font-size="66" letter-spacing="14" fill="#ffe7b8" style="font-variation-settings:'wdth' 125">NOW SHOWING</text>
+ <rect x="0" y="720" width="1600" height="180" fill="url(#${p}cp)"/>
+ ${door(300,'#ffb547')}${door(700,'#4fd1ff')}${door(1100,'#ff4f9a')}
+ ${[555,955].map(x=>`<rect x="${x}" y="430" width="90" height="140" fill="#1e1018" stroke="#c9a35a" stroke-width="3"/><rect x="${x+8}" y="438" width="74" height="124" fill="url(#${p}d${x<700?'ffb547':'4fd1ff'})" opacity=".6"/>`).join('')}`)};
+SC.l4=()=>{seed=44;const p='l4';let b='';for(let i=0;i<30;i++){const r=R(18,90);b+=`<circle cx="${f(R(0,1600))}" cy="${f(R(80,820))}" r="${f(r)}" fill="${pick(['#ff4fa3','#3fd2ff','#ffb347','#8f7aff','#ff7a3d'])}" opacity="${f(R(.1,.42))}" filter="url(#${p}b${r>55?14:4})"/>`}
+ return scene(p,'',`<rect width="1600" height="900" fill="#05060b"/>${glow(p,1000,420,520,260,'#3a2bff',.25)}${glow(p,520,600,420,220,'#ff3f8a',.18)}${b}
+ ${beam(p,'1250,-60 1420,-60 900,960 520,960','#bfe4ff',.08,40)}<rect x="0" y="438" width="1600" height="7" fill="#66c8ff" opacity=".55" filter="url(#${p}b4)"/>${glow(p,920,441,90,30,'#ffffff',.8,14)}`)};
+
+/* ---------- era backgrounds ---------- */
+SC.f1=()=>{seed=51;const p='f1';let br='';for(let y=0;y<900;y+=46)for(let x=(y/46%2)*48-48;x<1600;x+=96)br+=`<rect x="${x}" y="${y}" width="92" height="42" fill="#2a170d" opacity="${f(R(.35,.7))}"/>`;
+ let cans='';for(let r=0;r<4;r++)for(let c=0;c<3;c++){const x=1120+c*150,y=820-r*44;cans+=`<ellipse cx="${x}" cy="${y}" rx="66" ry="16" fill="#6d6a66"/><rect x="${x-66}" y="${y-30}" width="132" height="30" fill="#8a8681"/><ellipse cx="${x}" cy="${y-30}" rx="66" ry="16" fill="#b4afa8"/><rect x="${x-30}" y="${y-22}" width="60" height="12" fill="#e8dcc4" opacity=".8"/>`}
+ let film='';for(let i=0;i<26;i++)film+=`<rect x="${-20+i*38}" y="-6" width="16" height="12" rx="2" fill="#120a06" transform="translate(${0},${0})"/>`;
+ return scene(p,lg(p+'w',[[0,'#1f130b'],[1,'#0a0604']]),
+ `<rect width="1600" height="900" fill="url(#${p}w)"/>${br}${glow(p,560,470,420,260,'#ff9a3c',.38)}
+ <rect x="1180" y="180" width="300" height="200" rx="8" fill="#060708" stroke="#3a2a1c" stroke-width="10"/>${glow(p,1330,280,120,80,'#cfe0ff',.3,40)}
+ ${beam(p,'760,500 760,540 1480,380 1480,200','#fff0d2',.16)}${dust(760,520,1480,200,1480,380,90,'#ffe7c0')}
+ ${reel(330,250,210,'#1a1512','#0a0604','#5a4632')}
+ <path d="M330 250 C 520 380, 560 420, 640 470" stroke="#2b1d12" stroke-width="26" fill="none"/>
+ <rect x="460" y="420" width="320" height="230" rx="16" fill="#2a231e"/>${[0,1,2,3,4].map(i=>`<rect x="${500+i*28}" y="460" width="12" height="120" rx="6" fill="#ff8a3d" opacity="${.4+i%2*.25}"/>`).join('')}
+ <rect x="770" y="490" width="70" height="60" rx="10" fill="#3a332d"/><circle cx="840" cy="520" r="20" fill="#fff4dc"/>${glow(p,840,520,70,50,'#ffd79a',.7,40)}
+ <rect x="0" y="830" width="1600" height="70" fill="#080503"/>${cans}`)};
+SC.f2=()=>{seed=52;const p='f2';let cars='';for(let i=0;i<9;i++)cars+=car(-40+i*190,760,1,'#2a1f2e');for(let i=0;i<7;i++)cars+=car(-120+i*270,890,1.45,'#1a1220');let posts='';for(let i=0;i<10;i++)posts+=`<rect x="${110+i*170}" y="690" width="4" height="70" fill="#1a1420"/><rect x="${103+i*170}" y="684" width="18" height="12" rx="3" fill="#1a1420"/>`;
+ return scene(p,lg(p+'sk',[[0,'#1d1640'],[.55,'#7a3a6a'],[.8,'#e9774a'],[1,'#f7c36a']])+lg(p+'sc',[[0,'#f6efe6'],[1,'#e8d8c8']]),
+ `<rect width="1600" height="640" fill="url(#${p}sk)"/>${glow(p,300,620,260,90,'#ffd38a',.6)}<rect y="610" width="1600" height="290" fill="#120c14"/>
+ <rect x="560" y="610" width="14" height="120" fill="#120c14"/><rect x="1026" y="610" width="14" height="120" fill="#120c14"/>
+ <rect x="500" y="160" width="600" height="320" fill="url(#${p}sc)"/>${glow(p,800,320,340,190,'#fff6e8',.3,40)}
+ ${beam(p,'1560,800 1580,780 1100,160 1100,480','#fff2dc',.1,40)}${posts}${cars}`)};
+SC.v1=()=>{seed=61;const p='v1';const pal=['#d7263d','#f46036','#2e294e','#1b998b','#c5d86d','#ffd23f','#3a86ff','#8338ec','#ff006e','#141414','#e0e0e0'];
+ let fl='';for(let i=-12;i<=12;i++)fl+=`<line x1="800" y1="520" x2="${800+i*170}" y2="900" stroke="#9fd6e8" stroke-opacity=".08"/>`;for(let k=1;k<9;k++){const y=520+k*k*5.6;fl+=`<line x1="0" y1="${f(y)}" x2="1600" y2="${f(y)}" stroke="#9fd6e8" stroke-opacity=".07"/>`}
+ return scene(p,lg(p+'w',[[0,'#141c24'],[1,'#0b1015']])+lg(p+'f',[[0,'#1b2c34'],[1,'#0a1216']]),
+ `<rect width="1600" height="900" fill="url(#${p}w)"/>${[220,700,1180].map(x=>`<rect x="${x}" y="18" width="220" height="20" rx="4" fill="#eaf6ff"/>${glow(p,x+110,40,200,40,'#dff2ff',.5,40)}`).join('')}
+ <rect x="230" y="160" width="1140" height="370" fill="#0f141a"/>${faces(250,180,14,3,70,100,10,pal)}<rect x="230" y="290" width="1140" height="8" fill="#2a333d"/><rect x="230" y="400" width="1140" height="8" fill="#2a333d"/>
+ <text x="800" y="124" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="700" font-size="58" letter-spacing="8" fill="#ff3fa0" filter="url(#${p}b14)" style="font-variation-settings:'wdth' 112">NEW RELEASES</text>
+ <text x="800" y="124" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="700" font-size="58" letter-spacing="8" fill="#ffd3ec" style="font-variation-settings:'wdth' 112">NEW RELEASES</text>
+ <rect x="0" y="520" width="1600" height="380" fill="url(#${p}f)"/>${fl}
+ <polygon points="0,120 200,170 200,640 0,900" fill="#0c1116"/>${`<g transform="matrix(1,.25,0,1,0,0)">${spines(10,150,180,420,9,pal,4)}</g>`}
+ <polygon points="1600,120 1400,170 1400,640 1600,900" fill="#0c1116"/>${`<g transform="matrix(1,-.25,0,1,0,400)">${spines(1410,150,180,420,9,pal,4)}</g>`}`)};
+SC.v2=()=>{seed=62;const p='v2';let wood='';for(let x=0;x<1600;x+=58)wood+=`<rect x="${x}" y="0" width="58" height="760" fill="${pick(['#3b2414','#35200f','#41281a'])}"/><line x1="${x}" y1="0" x2="${x}" y2="760" stroke="#1d1007" stroke-width="3"/>`;
+ let scan='';for(let y=214;y<450;y+=6)scan+=`<line x1="628" y1="${y}" x2="972" y2="${y}" stroke="#000" stroke-opacity=".18" stroke-width="2"/>`;let shag='';for(let i=0;i<500;i++)shag+=`<circle cx="${f(R(0,1600))}" cy="${f(R(762,900))}" r="${f(R(1,3))}" fill="#7a4a22" opacity="${f(R(.2,.6))}"/>`;
+ return scene(p,lg(p+'s',[[0,'#5277d0'],[1,'#1c2c5e']]),
+ `${wood}${glow(p,800,330,420,240,'#4f78ff',.42)}${glow(p,1340,300,160,220,'#ffb45a',.45)}
+ <polygon points="1290,180 1390,180 1420,280 1260,280" fill="#e8b06a"/><rect x="1336" y="280" width="8" height="300" fill="#2a1a0c"/>
+ <rect x="0" y="760" width="1600" height="140" fill="#4a2a12"/>${shag}
+ <rect x="520" y="470" width="560" height="300" fill="#4a2c16"/><rect x="520" y="470" width="560" height="10" fill="#7a5030"/><rect x="560" y="600" width="480" height="150" fill="#2a170b"/>
+ <rect x="585" y="170" width="430" height="310" rx="34" fill="#1a1a1b"/><rect x="622" y="206" width="356" height="248" rx="42" fill="url(#${p}s)"/>${scan}${glow(p,800,330,150,90,'#c9dcff',.35,40)}
+ <rect x="640" y="630" width="320" height="56" rx="4" fill="#151516"/><rect x="660" y="648" width="150" height="10" rx="2" fill="#050505"/>
+ <text x="900" y="667" text-anchor="middle" font-family="'IBM Plex Mono',monospace" font-weight="600" font-size="26" fill="#63ff7a" filter="url(#${p}b4)">12:00</text><text x="900" y="667" text-anchor="middle" font-family="'IBM Plex Mono',monospace" font-weight="600" font-size="26" fill="#c9ffd0">12:00</text>`)};
+SC.ld1=()=>{seed=71;const p='ld1';const comp=(y,h,disp)=>`<rect x="500" y="${y}" width="600" height="${h}" rx="4" fill="url(#${p}m)"/><rect x="520" y="${y+h*.3}" width="140" height="${h*.4}" rx="3" fill="#120d08"/><rect x="528" y="${y+h*.38}" width="124" height="${h*.24}" fill="${disp}" opacity=".85"/>${[0,1,2].map(i=>`<circle cx="${960+i*44}" cy="${y+h/2}" r="${h*.22}" fill="#9a958c" stroke="#5c5850" stroke-width="2"/>`).join('')}`;
+ return scene(p,lg(p+'w',[[0,'#21160e'],[1,'#0c0805']])+lg(p+'m',[[0,'#d8d4cc'],[1,'#8f8a82']])+lg(p+'a',[[0,'#e3b04b'],[1,'#7a2e52']],1,1),
+ `<rect width="1600" height="900" fill="url(#${p}w)"/>${glow(p,220,180,260,220,'#ffb45a',.5)}<polygon points="160,120 280,120 310,210 130,210" fill="#e6b070"/>
+ <rect x="470" y="300" width="660" height="540" fill="#3a2414"/><rect x="470" y="300" width="660" height="10" fill="#6a4426"/>
+ ${comp(330,80,'#ffb547')}${comp(430,70,'#7fd4ff')}${comp(520,64,'#ffb547')}
+ <rect x="500" y="610" width="600" height="90" rx="4" fill="url(#${p}m)"/><rect x="530" y="640" width="380" height="8" rx="3" fill="#2a2722"/><rect x="940" y="636" width="130" height="28" fill="#0b1830"/><text x="1005" y="657" text-anchor="middle" font-family="'IBM Plex Mono',monospace" font-size="18" fill="#7fd4ff">CHAP 01</text>
+ <g transform="rotate(-7 300 620)"><rect x="160" y="470" width="290" height="290" fill="url(#${p}a)"/><rect x="180" y="490" width="250" height="160" fill="#000" opacity=".25"/></g>
+ <rect x="0" y="840" width="1600" height="60" fill="#0a0604"/>`)};
+SC.ld2=()=>{seed=72;const p='ld2';const pal=['#c2412d','#e3b04b','#2d6a8f','#7a2e52','#1f1f1f','#d9cdb8','#3f7a4a','#5b3a8c'];let s='';for(let r=0;r<3;r++)for(let c=0;c<6;c++){const x=230+c*196,y=150+r*210;s+=`<rect x="${x}" y="${y}" width="170" height="170" fill="${pick(pal)}"/><rect x="${x+14}" y="${y+14}" width="142" height="100" fill="${pick(pal)}" opacity=".7"/><rect x="${x+20}" y="${y+130}" width="110" height="10" fill="#fff" opacity=".4"/>`}
+ let spots='';for(let c=0;c<6;c++)spots+=beam(p,`${300+c*196},0 ${330+c*196},0 ${440+c*196},780 ${190+c*196},780`,'#fff3dc',.07,40);
+ return scene(p,'',`<rect width="1600" height="900" fill="#120e0c"/>${s}${spots}<rect x="0" y="800" width="1600" height="100" fill="#0a0807"/>`)};
+SC.dv1=()=>{seed=81;const p='dv1';const tower=x=>`<rect x="${x}" y="300" width="120" height="480" rx="8" fill="#0b0c10"/>${[370,470,570,680].map(y=>`<circle cx="${x+60}" cy="${y}" r="${y>600?40:28}" fill="#16181e" stroke="#262a33" stroke-width="4"/>`).join('')}`;
+ return scene(p,lg(p+'s',[[0,'#0e2f8a'],[1,'#071a52']]),`<rect width="1600" height="900" fill="#060912"/>${glow(p,800,380,560,300,'#2a5cff',.38)}
+ <rect x="420" y="150" width="760" height="440" rx="12" fill="#0a0a0c"/><rect x="440" y="168" width="720" height="404" fill="url(#${p}s)"/>
+ <text x="800" y="388" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="800" font-size="40" letter-spacing="10" fill="#cfe0ff" style="font-variation-settings:'wdth' 125">INSERT DISC</text>
+ ${tower(220)}${tower(1260)}<rect x="400" y="690" width="800" height="90" rx="6" fill="#0d0e12"/><rect x="560" y="710" width="300" height="34" rx="4" fill="#15161b"/><rect x="580" y="725" width="140" height="5" fill="#050506"/>
+ ${[0,1,2].map(i=>`<circle cx="${780+i*18}" cy="727" r="4" fill="#3f8cff"/>`).join('')}${glow(p,800,727,60,20,'#3f8cff',.6,14)}<rect x="0" y="780" width="1600" height="120" fill="#04060c"/>`)};
+SC.dv2=()=>{seed=82;const p='dv2';const pal=['#141414','#d7263d','#1b4f9c','#e0e0e0','#2a7a4a','#f2b134','#5b3a8c','#9a9a9a'];let city='';for(let i=0;i<70;i++)city+=`<circle cx="${f(R(1080,1520))}" cy="${f(R(260,560))}" r="${f(R(2,6))}" fill="${pick(['#ffd38a','#9fd0ff','#ff9a6a'])}" opacity="${f(R(.3,.9))}" filter="url(#${p}b4)"/>`;
+ return scene(p,lg(p+'w',[[0,'#171326'],[1,'#0a0812']]),`<rect width="1600" height="900" fill="url(#${p}w)"/>
+ <rect x="1060" y="180" width="480" height="420" fill="#0a0d1c" stroke="#2b2540" stroke-width="12"/>${city}<line x1="1300" y1="180" x2="1300" y2="600" stroke="#2b2540" stroke-width="8"/>
+ ${glow(p,380,300,220,200,'#ffc070',.4)}<polygon points="330,250 430,250 460,330 300,330" fill="#f0c27a"/><rect x="376" y="330" width="8" height="260" fill="#221a10"/><rect x="250" y="590" width="440" height="20" fill="#2a2236"/>
+ <rect x="720" y="120" width="220" height="700" rx="6" fill="#0d0b14" stroke="#2b2540" stroke-width="6"/>${hspines(735,135,190,670,46,pal,2)}
+ <rect x="0" y="820" width="1600" height="80" fill="#07060c"/>`)};
+SC.br1=()=>{seed=91;const p='br1';
+ return scene(p,lg(p+'s',[[0,'#13213f'],[1,'#070b16']])+lg(p+'i',[[0,'#1d3b74'],[.6,'#e07a3a'],[1,'#2a1430']],1,1),`<rect width="1600" height="900" fill="#0a0c10"/>${glow(p,800,380,620,330,'#1d6bff',.4)}
+ <rect x="350" y="140" width="900" height="500" rx="6" fill="#030406"/><rect x="362" y="152" width="876" height="476" fill="url(#${p}i)" opacity=".5"/>
+ <rect x="280" y="700" width="1040" height="64" rx="4" fill="#111318"/><rect x="700" y="712" width="200" height="22" rx="4" fill="#07080a"/><rect x="720" y="722" width="110" height="3" fill="#1b1d22"/><circle cx="870" cy="723" r="7" fill="none" stroke="#3f8cff" stroke-width="2.5"/>${glow(p,870,723,30,20,'#3f8cff',.7,14)}
+ <path d="M100 900 Q 120 800 260 800 H 1340 Q 1480 800 1500 900 Z" fill="#050608"/><rect x="180" y="770" width="1240" height="40" rx="20" fill="#07080b"/>`)};
+SC.br2=()=>{seed=92;const p='br2';const pal=['#0a4fc7','#1267e0','#0b3a8f','#1e7bf0','#0a0a0c'];let sh='';for(let r=0;r<4;r++){const y=170+r*150;sh+=`${spines(450,y+20,700,118,34,pal,3,true,.06)}<rect x="440" y="${y}" width="720" height="5" fill="#bfe0ff"/>${glow(p,800,y+6,360,16,'#7fbaff',.55,14)}<rect x="440" y="${y+140}" width="720" height="8" fill="#1a1e28"/>`}
+ return scene(p,'',`<rect width="1600" height="900" fill="#08090d"/>${glow(p,800,450,520,380,'#1d5fd6',.25)}<rect x="420" y="140" width="760" height="640" rx="6" fill="#0d0f14" stroke="#22262f" stroke-width="10"/>${sh}
+ <rect x="420" y="140" width="380" height="640" fill="#fff" opacity=".035"/><rect x="0" y="790" width="1600" height="110" fill="#050608"/>${glow(p,800,800,380,20,'#3f8cff',.3,14)}`)};
+SC.k1=()=>{seed=101;const p='k1';let sl='';for(let x=0;x<250;x+=22)sl+=`<rect x="${x}" y="0" width="14" height="900" fill="#100f13"/><rect x="${1600-x-14}" y="0" width="14" height="900" fill="#100f13"/>`;
+ const chair=x=>`<path d="M${x} 900 V 770 q 0 -40 40 -40 h 200 q 40 0 40 40 V 900 z" fill="#060507"/><rect x="${x+10}" y="${730}" width="260" height="4" rx="2" fill="#ff9a4a" opacity=".45"/>`;
+ return scene(p,lg(p+'i',[[0,'#2a1650'],[.5,'#ff7a2f'],[.62,'#ffcf6b'],[.63,'#1a0f20'],[1,'#07050a']]),`<rect width="1600" height="900" fill="#050507"/>${sl}${glow(p,800,400,560,280,'#ff8a3d',.25)}
+ <rect x="300" y="120" width="1000" height="562" fill="#000"/><rect x="306" y="126" width="988" height="550" fill="url(#${p}i)"/>${glow(p,800,470,90,60,'#fff1c8',.9,14)}
+ ${chair(360)}${chair(660)}${chair(960)}`)};
+SC.k2=()=>{seed=102;const p='k2';let s='';[[260,250],[620,430],[980,250]].forEach(([x,y])=>{s+=`${glow(p,x+170,y+60,220,140,'#fff6e6',.18)}${beam(p,`${x+150},0 ${x+190},0 ${x+330},${y+130} ${x+10},${y+130}`,'#fff6e6',.06,40)}${spines(x+20,y,300,124,12,['#0b0b0c','#121214','#0b0b0c'],4,false,.02)}${Array.from({length:12},(_,i)=>`<rect x="${f(x+20+i*25.3)}" y="${y+6}" width="21" height="10" fill="#cfcfd4" opacity=".7"/>`).join('')}<rect x="${x}" y="${y+124}" width="340" height="10" fill="#1c1c20"/>`});
+ return scene(p,'',`<rect width="1600" height="900" fill="#0f0f11"/>${s}<rect x="0" y="760" width="1600" height="140" fill="#08080a"/>${glow(p,800,770,500,14,'#ffffff',.08,14)}`)};
+
+/* ---------- logos ---------- */
+const WM=`<text x="150" y="176" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="600" font-size="19" letter-spacing="9" fill="#f3efe6" style="font-variation-settings:'wdth' 125">PROJECTOR</text>`;
+const lsv=(id,body,defs='')=>`<svg viewBox="0 0 300 200" aria-hidden="true"><defs><filter id="${id}b" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="7"/></filter>${defs}</defs>${body}${WM}</svg>`;
+const LOGOS=[
+ ['A','Iris','The six-blade aperture with light inside it.',lsv('la',`<polygon points="160,97.3 140,97.3 130,80 140,62.7 160,62.7 170,80" fill="#ffb547" filter="url(#lab)" opacity=".8"/><polygon points="160,97.3 140,97.3 130,80 140,62.7 160,62.7 170,80" fill="#ffd58f"/><g transform="translate(90,20) scale(5)" fill="none" stroke="#f3efe6" stroke-width=".9" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M22 12 14 15.46M17 20.66 10 15.46M7 20.66 8 12M2 12l8-3.46M7 3.34l7 5.2M17 3.34 16 12"/></g>`)],
+ ['B','Beam','A lens throwing a cone of light.',lsv('lb',`<polygon points="112,72 112,88 225,128 225,32" fill="url(#lbg)"/><circle cx="100" cy="80" r="26" fill="#ffb547" filter="url(#lbb)" opacity=".7"/><circle cx="100" cy="80" r="22" fill="none" stroke="#f3efe6" stroke-width="2.5"/><circle cx="100" cy="80" r="13" fill="#ffd58f"/>`,lg('lbg',[[0,'#ffd58f',.8],[1,'#ffd58f',0]],1,0))],
+ ['C','Reels','The classic two-reel projector, drawn in one line.',lsv('lc',`<g fill="none" stroke="#f3efe6" stroke-width="2.5"><circle cx="122" cy="58" r="30"/><circle cx="178" cy="58" r="30"/><rect x="100" y="96" width="100" height="36" rx="6"/><rect x="200" y="104" width="16" height="20" rx="3"/></g>${[122,178].map(c=>[0,120,240].map(a=>`<circle cx="${f(c+Math.cos(a*Math.PI/180)*15)}" cy="${f(58+Math.sin(a*Math.PI/180)*15)}" r="5" fill="#f3efe6"/>`).join('')).join('')}<polygon points="216,108 216,120 262,138 262,90" fill="#ffd58f" opacity=".5"/>`)],
+ ['D','Gate','A film frame with its sprocket holes, lit from behind.',lsv('ld',`<rect x="105" y="28" width="90" height="104" rx="5" fill="none" stroke="#f3efe6" stroke-width="2.5"/>${Array.from({length:6},(_,i)=>`<rect x="111" y="${38+i*15}" width="6" height="9" rx="1.5" fill="#f3efe6"/><rect x="183" y="${38+i*15}" width="6" height="9" rx="1.5" fill="#f3efe6"/>`).join('')}<rect x="124" y="38" width="52" height="84" fill="url(#ldg)"/>`,lg('ldg',[[0,'#3f6fd8'],[1,'#ffb547']]))],
+ ['E','Flare','An anamorphic streak through a point of light.',lsv('le',`<rect x="20" y="77" width="260" height="5" fill="url(#leg)"/><circle cx="150" cy="80" r="30" fill="#7cc7ff" filter="url(#leb)" opacity=".55"/><circle cx="150" cy="80" r="10" fill="#fff"/><circle cx="150" cy="80" r="40" fill="none" stroke="#f3efe6" stroke-opacity=".25"/>`,lg('leg',[[0,'#7cc7ff',0],[.5,'#bfe6ff'],[1,'#7cc7ff',0]],1,0))],
+ ['F','Dial','The lobby dial itself: 27 ticks, one for each genre.',lsv('lf',`<circle cx="150" cy="80" r="54" fill="none" stroke="#f3efe6" stroke-opacity=".3"/>${Array.from({length:27},(_,i)=>{const a=(i*360/27-90)*Math.PI/180;return`<line x1="${f(150+Math.cos(a)*44)}" y1="${f(80+Math.sin(a)*44)}" x2="${f(150+Math.cos(a)*50)}" y2="${f(80+Math.sin(a)*50)}" stroke="#f3efe6" stroke-width="1.6"/>`}).join('')}<line x1="150" y1="80" x2="150" y2="34" stroke="#ffb547" stroke-width="3" stroke-linecap="round"/><circle cx="150" cy="34" r="5" fill="#ffb547" filter="url(#lfb)"/><circle cx="150" cy="80" r="14" fill="#1c1b20" stroke="#f3efe6" stroke-width="2"/>`)],
+];
+
+/* ---------- format badges ---------- */
+const bsv=(body,defs='')=>`<svg viewBox="0 0 260 110" aria-hidden="true"><defs>${defs}</defs>${body}</svg>`;
+const AF="font-family=\"Archivo,sans-serif\"";
+const TRUE=[
+ bsv(`<rect x="18" y="24" width="224" height="62" fill="#0c0b0a" stroke="#c9a35a" stroke-width="2"/>${Array.from({length:14},(_,i)=>`<rect x="${26+i*15.5}" y="29" width="8" height="7" rx="1" fill="#c9a35a" opacity=".85"/><rect x="${26+i*15.5}" y="74" width="8" height="7" rx="1" fill="#c9a35a" opacity=".85"/>`).join('')}<text x="130" y="64" text-anchor="middle" font-family="'IBM Plex Mono',monospace" font-weight="600" font-size="24" letter-spacing="3" fill="#f1d79a">35 MM</text>`),
+ bsv(`${['#e63946','#f4a261','#e9c46a'].map((c,i)=>`<polygon points="${24+i*6},${34+i*16} ${74+i*6},${34+i*16} ${66+i*6},${46+i*16} ${16+i*6},${46+i*16}" fill="${c}"/>`).join('')}<text x="92" y="74" ${AF} font-style="italic" font-weight="900" font-size="54" fill="#fff" style="font-variation-settings:'wdth' 125">VHS</text>`),
+ bsv(`${['#ff5f6d','#ffc371','#7cff6b','#47c6ff','#a17cff'].map((c,i)=>`<circle cx="56" cy="55" r="${38-i*5}" fill="none" stroke="${c}" stroke-width="4.5" opacity=".9"/>`).join('')}<circle cx="56" cy="55" r="7" fill="#17161b"/><text x="104" y="62" ${AF} font-weight="300" font-size="16" letter-spacing="2" fill="#e8e8f0" style="font-variation-settings:'wdth' 125">LASERDISC</text>`),
+ bsv(`<text x="130" y="66" text-anchor="middle" ${AF} font-weight="900" font-size="56" fill="url(#bsd)" style="font-variation-settings:'wdth' 125">DVD</text><ellipse cx="130" cy="84" rx="76" ry="10" fill="none" stroke="#e6e6e6" stroke-width="3"/><ellipse cx="130" cy="84" rx="12" ry="3" fill="#e6e6e6"/>`,lg('bsd',[[0,'#ffffff'],[1,'#9a9aa2']])),
+ bsv(`<rect x="12" y="30" width="236" height="50" rx="25" fill="url(#bsb)"/><circle cx="42" cy="55" r="15" fill="none" stroke="#fff" stroke-width="3"/><circle cx="42" cy="55" r="3.5" fill="#fff"/><text x="68" y="64" ${AF} font-weight="800" font-size="22" letter-spacing="1" fill="#fff" style="font-variation-settings:'wdth' 100">BLU-RAY</text><text x="196" y="63" ${AF} font-weight="500" font-size="12" letter-spacing="2" fill="#cfe4ff">DISC</text>`,lg('bsb',[[0,'#0a58d0'],[1,'#1e90ff']],1,0)),
+ bsv(`<rect x="12" y="20" width="236" height="70" rx="6" fill="#0b0b0c" stroke="#3a3a3e"/><text x="28" y="76" ${AF} font-weight="900" font-size="52" fill="url(#bs4)">4K</text><text x="132" y="62" ${AF} font-weight="300" font-size="15" letter-spacing="3" fill="#dcdcdc" style="font-variation-settings:'wdth' 112">ULTRA HD</text><rect x="132" y="70" width="100" height="1.5" fill="#6a6a70"/>`,lg('bs4',[[0,'#ffffff'],[.5,'#9a9aa2'],[1,'#e8e8ee']])),
+];
+const ERAS=[['film','Film reel','before 1977','#e3b04b','reel'],['vhs','VHS','1977 to 1997','#ff5f6d','tape'],['ld','LaserDisc','1980 to 1990','#a17cff','ld'],['dvd','DVD','1997 to 2006','#cfd3dc','disc'],['br','Blu-ray','2006 to 2015','#3f8cff','br'],['k','4K UHD','2016 on','#f3efe6','k']];
+const icon=(k,c)=>{const s=`fill="none" stroke="#f3efe6" stroke-width="2.4"`;
+ if(k==='reel')return`<circle cx="42" cy="55" r="24" ${s}/>${[0,72,144,216,288].map(a=>`<circle cx="${f(42+Math.cos((a-90)*Math.PI/180)*13)}" cy="${f(55+Math.sin((a-90)*Math.PI/180)*13)}" r="4" fill="${c}"/>`).join('')}`;
+ if(k==='tape')return`<rect x="16" y="37" width="52" height="36" rx="4" ${s}/><circle cx="31" cy="54" r="6" fill="none" stroke="${c}" stroke-width="2.4"/><circle cx="53" cy="54" r="6" fill="none" stroke="${c}" stroke-width="2.4"/><rect x="28" y="64" width="28" height="5" fill="#f3efe6"/>`;
+ return`<circle cx="42" cy="55" r="${k==='ld'?27:23}" ${s}/><circle cx="42" cy="55" r="${k==='ld'?16:11}" fill="none" stroke="${c}" stroke-width="2.4"/><circle cx="42" cy="55" r="3.5" fill="#f3efe6"/>${k==='k'?`<text x="42" y="92" text-anchor="middle" ${AF} font-weight="800" font-size="11" fill="${c}">4K</text>`:''}`};
+const UNI=ERAS.map(([,n,y,c,k])=>bsv(`${icon(k,c)}<text x="84" y="54" ${AF} font-weight="650" font-size="21" letter-spacing="1.5" fill="#f3efe6" style="font-variation-settings:'wdth' 112">${n.toUpperCase()}</text><text x="85" y="76" font-family="'IBM Plex Mono',monospace" font-size="12.5" fill="${c}">${y}</text>`));
+
+/* ---------- picker ---------- */
+const dialMini=`<svg class="dialmini" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56" fill="rgba(8,8,10,.55)" stroke="#f3efe6" stroke-opacity=".5"/>${Array.from({length:27},(_,i)=>{const a=(i*360/27-90)*Math.PI/180;return`<line x1="${f(60+Math.cos(a)*46)}" y1="${f(60+Math.sin(a)*46)}" x2="${f(60+Math.cos(a)*52)}" y2="${f(60+Math.sin(a)*52)}" stroke="#f3efe6" stroke-opacity=".7"/>`}).join('')}<line x1="60" y1="60" x2="78" y2="22" stroke="#ffb547" stroke-width="2.5" stroke-linecap="round"/><circle cx="60" cy="60" r="12" fill="#1c1b20" stroke="#f3efe6" stroke-opacity=".7"/></svg>`;
+const GROUPS={
+ logo:{label:'Logo',opts:LOGOS.map(([k,n,d,svg])=>({k,n,d,art:svg,cls:'logo'}))},
+ lobby:{label:'Lobby',opts:[['A','Booth window','Looking out of the projection booth: the projector, the port glass, a far-off screen.','l1'],['B','Auditorium','Rows of empty seats facing a lit screen, the beam overhead.','l2'],['C','Marquee lobby','Bulb-lit marquee and three glowing doorways onto a patterned carpet.','l3'],['D','Light field','No room at all: the defocused light from the current preview.','l4']].map(([k,n,d,s])=>({k,n,d,art:SC[s]()+dialMini}))},
+ badges:{label:'Badges',opts:[{k:'A',n:'Era-true',d:'Each format keeps the feel of its own period: chrome, stripes, rainbow rings.',art:TRUE.join(''),cls:'badges'},{k:'B',n:'House style',d:'One line icon and one typeface for every format, with an era colour.',art:UNI.join(''),cls:'badges'}]},
+};
+const ERA_SC={film:[['A','Projection booth','Reel, lamp house and the beam leaving the port.','f1'],['B','Drive-in at dusk','A big screen against a sunset, cars in rows.','f2']],vhs:[['A','Video store','A wall of boxes under a neon New Releases sign.','v1'],['B','Living room','Wood panelling, a CRT glowing blue, a VCR blinking 12:00.','v2']],ld:[['A','Hi-fi den','A walnut rack of silver components, a sleeve leaning on it.','ld1'],['B','Collector wall','Rows of square sleeves under spotlights.','ld2']],dvd:[['A','Home theatre','Big screen, tower speakers and a blue-lit player.','dv1'],['B','DVD tower','A tall rack of cases beside a window at night.','dv2']],br:[['A','Living room','Wall TV with blue bias light over a slot-loading player.','br1'],['B','Media cabinet','Blue cases on lit shelves behind glass.','br2']],k:[['A','Screening room','Black panel, HDR sunset on screen, three recliners.','k1'],['B','Gallery shelves','Black 4K cases on floating shelves under spotlights.','k2']]};
+ERAS.forEach(([id,n])=>{GROUPS[id]={label:n,opts:ERA_SC[id].map(([k,nn,d,s])=>({k,n:nn,d,art:SC[s]()}))}});
+
+const tile=(g,o)=>`<button class="opt" type="button" data-g="${g}" data-k="${o.k}" aria-pressed="false" aria-label="${GROUPS[g].label} option ${o.k}, ${o.n}"><span class="tag">Picked</span><div class="art ${o.cls||''}">${o.art}</div><div class="cap"><span class="k">${o.k}</span><span><b>${o.n}</b><small>${o.d}</small></span></div></button>`;
+['logo','lobby','badges'].forEach(g=>{document.querySelector(`[data-group="${g}"]`).innerHTML=GROUPS[g].opts.map(o=>tile(g,o)).join('')});
+document.getElementById('eras').innerHTML=ERAS.map(([id,n,y,c])=>`<div class="era"><div><h3>${n}</h3><p>${{film:'Loaded on a 35mm projector.',vhs:'Box, tape and a VCR.',ld:'Collector option for 1980s films.',dvd:'Keep case into a tray player.',br:'Blue case into a slot loader.',k:'Black case into a 4K player.'}[id]}</p><span class="yrs" style="border-color:${c}55">${y}</span></div>${GROUPS[id].opts.map(o=>tile(id,o)).join('')}</div>`).join('');
+
+let picks={};try{picks=JSON.parse(localStorage.getItem('projector-picks')||'{}')||{}}catch(e){}
+const order=['logo','lobby','badges',...ERAS.map(e=>e[0])];
+function render(){
+  document.querySelectorAll('.opt').forEach(b=>b.setAttribute('aria-pressed',picks[b.dataset.g]===b.dataset.k));
+  document.getElementById('chips').innerHTML=order.map(g=>{const k=picks[g],o=k&&GROUPS[g].opts.find(x=>x.k===k);return`<span class="chip${o?' on':''}">${GROUPS[g].label}: ${o?`<b>${k}</b> ${o.n}`:'not picked'}</span>`}).join('');
+  try{localStorage.setItem('projector-picks',JSON.stringify(picks))}catch(e){}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b)return;const g=b.dataset.g;picks[g]=picks[g]===b.dataset.k?undefined:b.dataset.k;render()});
+const msg=document.getElementById('msg');
+document.getElementById('reset').onclick=()=>{picks={};render();msg.textContent='Cleared.'};
+document.getElementById('copy').onclick=async()=>{
+  const txt='My picks: '+order.map(g=>{const k=picks[g],o=k&&GROUPS[g].opts.find(x=>x.k===k);return`${GROUPS[g].label} ${o?`${k} (${o.n})`:'none'}`}).join('; ');
+  try{await navigator.clipboard.writeText(txt);msg.textContent='Copied. Paste it into the chat.'}catch(e){msg.textContent=txt}
+};
+render();
+}
+</script>

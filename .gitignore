@@ -1,0 +1,7 @@
+# build output
+target/
+dist/
+projector-app/src-tauri/gen/
+
+# local tool settings
+.claude/
