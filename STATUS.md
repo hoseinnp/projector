@@ -34,14 +34,23 @@ Tested on a throwaway test library:
 A real large library, the Xbox controller inside the player, multiple monitors, resizing the window by hand, a
 live Trakt account, flicker when switching between apps.
 
+## Roles
+
+- **hoseinnp: build.** All code: the Rust backend, playback, Trakt, metadata, build and installer. Merges PRs.
+- **idinkhosravian: look and ideas.** How the app looks and feels: layouts, colors, type, motion, sounds, cover
+  art, and new feature ideas. Approves every PR that changes what the app looks like.
+
 ## Next
 
-None of these is started. Claim one before you begin (see below).
+None of these is started.
 
 1. **Fix-match screen.** Correct a title that was matched to the wrong film: search TMDB by hand and pick.
-2. **Installer.** Package `Projector.exe` together with `libmpv-2.dll`.
-3. **Audio and subtitle menu** in the player, replacing the S/A cycling with a proper list.
-4. **Real era covers** for the load sequence. The image source is still to be decided.
+   Build: hoseinnp. Look: idinkhosravian.
+2. **Installer.** Package `Projector.exe` together with `libmpv-2.dll`. Build: hoseinnp.
+3. **Audio and subtitle menu** in the player, replacing the S/A cycling with a proper list. Build: hoseinnp.
+   Look: idinkhosravian.
+4. **Real era covers** for the load sequence. idinkhosravian picks the style and the image source; hoseinnp wires
+   them in.
 
 Later, from the original plan:
 
@@ -53,10 +62,13 @@ Later, from the original plan:
 
 The same rules, written for coding agents, are in [AGENTS.md](AGENTS.md).
 
-- **Claim before you start.** Open an issue for the item, or comment on its issue, so two people don't build the
-  same thing.
-- **One branch per task** (`feat/...`, `fix/...`, `docs/...`), then a PR against `main` with the other person as
-  reviewer. It is merged (squash, branch deleted) once the review approves.
+- **Ideas and design requests go in issues.** One issue per idea. Describe what you want to see or feel, and
+  attach references: screenshots of other apps, sketches, film stills, colors. Rough is fine.
+- **Claim before you start.** Assign yourself to the issue, so no one else picks up the same thing.
+- **One branch per task** (`feat/...`, `fix/...`, `docs/...`), then a PR against `main`.
+  - **PRs that change the look** include before and after screenshots, and wait for idinkhosravian's approval.
+  - **Technical-only PRs** are approved by hoseinnp.
+  - PRs are squash-merged, and their branch deleted, after approval.
 - **Keep this file current.** Move items to Done, add new ones to Next, in the same PR.
 - **Build and test.** See [projector-app/README.md](projector-app/README.md). `libmpv-2.dll` is not in git: the
   README says where to get it. For test runs, point `PROJECTOR_DATA` at a throwaway folder so your own library and

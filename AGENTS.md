@@ -2,15 +2,26 @@
 
 Read [STATUS.md](STATUS.md) first: it says what is built, what is next, and who is on what.
 
+## Who does what
+
+- **hoseinnp builds.** Code, the Rust backend in `projector-app/src-tauri/`, playback, Trakt, metadata, the build.
+- **idinkhosravian owns the look and is not a developer.** When working for idinkhosravian, explain things in
+  plain words, without jargon.
+  - Help turn ideas into clear issues, with references and a description of what it should look and feel like.
+  - Purely visual changes (colors, type, spacing, motion in `projector-app/ui/css/` and the visual parts of
+    `projector-app/ui/`) are fine to make, as a PR with screenshots.
+  - Anything that needs Rust, the build, or new app logic goes into an issue for hoseinnp instead of code.
+
 ## Every task
 
 1. **Claim it.** Find the item in STATUS.md's Next list. Open a GitHub issue for it, or assign yourself to the
-   existing one, before writing code. If someone else is already on it, pick another item.
+   existing one, before changing anything. If someone else is already on it, pick another item.
 2. **One branch per task**, cut from an up-to-date `main`: `feat/...`, `fix/...` or `docs/...`.
 3. **Update STATUS.md in the same PR.** Move the finished item to Done, and add anything new to Next. Record what
    you tested and what you could not test. Notes in the PR description alone are not enough.
-4. **Open a PR against `main`** that links the issue and requests a review from the other person. Never merge your
-   own PR. It is squash-merged, and the branch deleted, once the review approves.
+4. **Open a PR against `main`** that links the issue. If it changes what the app looks like, add before and after
+   screenshots, and request idinkhosravian's review. Technical-only changes are reviewed by hoseinnp. Never merge a
+   PR yourself: a person merges it after approval.
 5. **Don't rewrite shared history.** No force-push to `main` or to someone else's branch.
 
 ## Build and test
