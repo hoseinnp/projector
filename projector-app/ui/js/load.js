@@ -66,7 +66,7 @@ const MEDIA_S = { film: 1.3, vhs: 2, ld: 1.25, dvd: 1.5, br: 1.5, k: 1.5 };
  * Runs the sequence for a title and calls launch() when the picture comes up.
  * Resolves with { launched, error }.
  */
-export async function playSequence(it, ep, { laserdisc, motion, launch, titles = [] }) {
+export async function playSequence(it, ep, { laserdisc, motion, launch, titles = [], note = 'Projector waits here. When your player closes, it will ask if you finished.', hold = 2400 }) {
   const era = eraOf(it, laserdisc), E = ERA[era], fam = FAM[famOf(it)];
   const res = { launched: false, error: null };
   const go = async () => { if (res.launched) return; res.launched = true; try { await launch(); } catch (e) { res.error = String(e); } };
@@ -107,7 +107,7 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
       ${under ? '' : mediaEl}
     </div>
     <div class="cap"><div class="b">${BADGE[era]}</div><h2 class="t-${fam.type}">${esc(it.title)}</h2><p>${E.name} · ${it.year || ''}${ep ? ' · ' + epCode(ep) : ''}</p></div>
-    <div class="black"><div><small>Now playing</small><h2 class="t-${fam.type}">${esc(it.title)}${ep ? ' <span style="opacity:.6">' + epCode(ep) + '</span>' : ''}</h2><p>Projector waits here. When your player closes, it will ask if you finished.</p></div></div>
+    <div class="black"><div><small>Now playing</small><h2 class="t-${fam.type}">${esc(it.title)}${ep ? ' <span style="opacity:.6">' + epCode(ep) + '</span>' : ''}</h2><p>${esc(note)}</p></div></div>
     <div class="hints skip"><span><kbd>Enter</kbd>Skip</span><span><kbd>Esc</kbd>Cancel</span></div>`;
   el.classList.add('on');
   const world = el.querySelector('.world'), scene = el.querySelector('.scene'), shelf = el.querySelector('.shelf'), box = el.querySelector('.box'),
@@ -264,7 +264,7 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
     if (res.error) { black.querySelector('small').textContent = "Couldn't open it"; black.querySelector('p').textContent = res.error; SFX.error(); }
     A(black, [{ opacity: 0 }, { opacity: 1 }], 600, 'linear');
     A(black.firstElementChild, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 700, OUT, 300);
-    await sleep(res.error ? 3200 : 2400);
+    await sleep(res.error ? 3200 : hold);
   }
   await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }).finished;
   el.classList.remove('on');
