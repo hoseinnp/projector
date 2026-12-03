@@ -51,6 +51,8 @@ Later, from the original plan:
 
 ## How we work
 
+The same rules, written for coding agents, are in [AGENTS.md](AGENTS.md).
+
 - **Claim before you start.** Open an issue for the item, or comment on its issue, so two people don't build the
   same thing.
 - **One branch per task** (`feat/...`, `fix/...`, `docs/...`), then a PR against `main` with the other person as
