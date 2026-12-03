@@ -30,6 +30,7 @@ are covered in [projector-app/README.md](projector-app/README.md).
 
 ## In this repo
 
+- [STATUS.md](STATUS.md): what is done, what is next, and how we work together
 - `projector-app/`: the app (Rust backend in `src-tauri/`, interface in `ui/`)
 - `projector-picks.html`, `projector-mood-engine.html`, `projector-screening-room.html`: design previews that
   open in any browser
