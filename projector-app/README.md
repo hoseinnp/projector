@@ -12,6 +12,20 @@ and artwork already in the folders, and can fetch the rest from TMDB with your o
 Keys: arrows move, Enter chooses, Space plays, Esc goes back, F11 full screen, letters jump in A to Z.
 Xbox controller: A choose, B back, X play, Y lobby, bumpers page.
 
+## Built-in player
+
+MP4, MKV, WebM and MOV files play inside Projector; anything else opens in your own player, as does a file the
+built-in player can't decode. It remembers where you stopped (Resume on the detail screen), counts 90% as
+watched, offers the next episode at the end, and reports real progress to Trakt. Subtitle files beside the
+video (`Film.srt`, `Film.en.srt`, `.vtt`) are picked up; `S` cycles them.
+
+Keys: Space or Enter pause, Left and Right 10 s, Page Up and Down 30 s, Up and Down volume, Home from the start,
+M mute, F full screen, O open in your own player, Esc back. Controller: A pause, B back, bumpers 30 s.
+
+What WebView2 can't play: Dolby (AC3, E-AC3) and DTS soundtracks play silently, so the player offers to open
+those files in your own player. Subtitles inside MKV files aren't shown. Turn the player off in the Booth to
+send everything to your own player.
+
 ## Trakt
 
 1. On trakt.tv, open Settings, Your API Apps, New Application. Any name works; set the redirect URI to
@@ -42,6 +56,10 @@ Cargo.toml) embeds `ui/` into the exe, so the Tauri CLI isn't needed.
 
 If the project sits in a very long folder path, MSVC fails with `LNK1104`. Set a short
 `CARGO_TARGET_DIR` (for example `C:\b\projector`) or move the project.
+
+Test runs: `PROJECTOR_DATA=<folder>` keeps settings and the library in that folder instead of yours, and
+`PROJECTOR_QUERY=play=0&diag=1` plays the first title on start and writes what the player saw to
+`<folder>/diag.txt`.
 
 `ui/` also runs in a browser (`python -m http.server` in `ui/`) on a built-in demo library, for design work.
 URL options: `?room=movies|tv|moods|eras|continue|surprise|booth|detail`, `&item=<index>`, `&chip=<n>`, `&play=<index>`.
