@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod library;
+mod mpv;
 mod tmdb;
 mod trakt;
 
@@ -199,6 +200,38 @@ fn subtitles(path: String) -> Vec<library::Sub> {
     library::subtitles(std::path::Path::new(&path))
 }
 
+#[tauri::command]
+fn mpv_available() -> bool {
+    mpv::available()
+}
+
+// sync, so it runs on the UI thread that owns the video layer
+#[tauri::command]
+fn mpv_open(app: AppHandle, path: String, start: f64, volume: f64, muted: bool) -> Result<(), String> {
+    mpv::open(&app, &path, start, volume, muted)
+}
+
+#[tauri::command]
+fn mpv_command(app: AppHandle, args: Vec<String>) -> Result<(), String> {
+    mpv::run(&app, &args)
+}
+
+#[tauri::command]
+fn mpv_set(app: AppHandle, name: String, value: String) -> Result<(), String> {
+    mpv::set_property(&app, &name, &value)
+}
+
+/// For test runs: what mpv reports about the playing file.
+#[tauri::command]
+fn mpv_get(app: AppHandle, name: String) -> Option<String> {
+    mpv::get_property(&app, &name)
+}
+
+#[tauri::command]
+fn mpv_close(app: AppHandle) {
+    mpv::close(&app)
+}
+
 /// PROJECTOR_QUERY opens a room or plays a title on start, like the ?room= options in a browser.
 #[tauri::command]
 fn start_query() -> String {
@@ -273,6 +306,13 @@ fn trakt_rate(app: AppHandle, state: State<AppState>, id: String, rating: u8) ->
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(mpv::Player::default())
+        .on_window_event(|w, e| {
+            use tauri::WindowEvent::*;
+            if matches!(e, Resized(_) | Moved(_) | Focused(true) | ScaleFactorChanged { .. }) {
+                mpv::fit(w.app_handle());
+            }
+        })
         .setup(|app| {
             // PROJECTOR_DATA points a test run at a throwaway library instead of yours
             let dir = std::env::var_os("PROJECTOR_DATA").map(PathBuf::from).map_or_else(|| app.path().app_data_dir(), Ok)?;
@@ -286,7 +326,7 @@ fn main() {
             app.manage(AppState(Mutex::new(d)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_state, set_settings, pick_folder, scan_library, set_watch_state, play, open_in_app, set_progress, player_scrobble, subtitles, diag, start_query, reveal, fetch_metadata, trakt_connect, trakt_disconnect, trakt_sync, trakt_rate])
+        .invoke_handler(tauri::generate_handler![get_state, set_settings, pick_folder, scan_library, set_watch_state, play, open_in_app, set_progress, player_scrobble, subtitles, diag, start_query, mpv_available, mpv_open, mpv_command, mpv_set, mpv_get, mpv_close, reveal, fetch_metadata, trakt_connect, trakt_disconnect, trakt_sync, trakt_rate])
         .run(tauri::generate_context!())
         .expect("error while running Projector");
 }

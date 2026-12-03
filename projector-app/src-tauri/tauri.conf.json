@@ -19,6 +19,7 @@
         "decorations": false,
         "maximized": true,
         "backgroundColor": "#07070a",
+        "transparent": true,
         "center": true
       }
     ],

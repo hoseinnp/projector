@@ -302,6 +302,10 @@ body.web #bar .wb { display: none; }
 .player.ending .top, .player.ending .bottom, .player.ending .pausecard { opacity: 0; }
 .btn small { font: 400 .85rem/1 var(--mono); letter-spacing: 0; opacity: .7; }
 body.playing #bar { opacity: 0; transition: opacity .45s; }
+/* mpv draws under the page: everything between it and the controls turns clear */
+html:has(body.mpv), body.mpv, body.mpv .room.player, body.mpv .player video { background: transparent; }
+/* no grain over the film itself */
+body.playing::after { display: none; }
 body.playing.osd #bar { opacity: 1; background: transparent; }
 body.playing #bar:hover { opacity: 1; }
 
