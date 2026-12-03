@@ -397,18 +397,13 @@ async fn send_scrobble(app: &AppHandle, action: &str, body: Value) -> bool {
     matches!(c.call(Method::POST, &format!("/scrobble/{action}"), Some(&t), Some(&body)).await, Ok((200..=299 | 409, _)))
 }
 
-/// The player opened (`start`) or closed (`pause`, with how far in it probably got).
-pub fn scrobble(app: &AppHandle, d: &mut Data, id: &str, ep: Option<&str>, action: &'static str, seconds: u64) {
+/// Playback started (`start`) or stopped short of the end (`pause`), `progress` in percent.
+pub fn scrobble(app: &AppHandle, d: &mut Data, id: &str, ep: Option<&str>, action: &'static str, progress: f32) {
     if !d.trakt.connected() {
         return;
     }
     let Some((it, e)) = find(d, id, ep) else { return };
-    let progress = match (action, it.runtime) {
-        ("start", _) | (_, 0) => 0.0,
-        // shortcut: the default player can't report its position, so this guesses from wall time; mpv will report it
-        (_, mins) => (seconds as f32 / (mins as f32 * 60.0) * 100.0).clamp(1.0, 99.0),
-    };
-    let Some(body) = scrobble_body(it, e, progress) else { return };
+    let Some(body) = scrobble_body(it, e, progress.clamp(0.0, 99.0)) else { return };
     d.watching = if action == "start" { Some((id.to_string(), ep.map(String::from))) } else { d.watching.take() };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {

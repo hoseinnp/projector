@@ -1,4 +1,4 @@
-import { api, on, art, win, inApp, FAM, famOf, MOODS, nextUp, epCode, runtime, esc, posterHTML } from './data.js';
+import { api, on, art, media, win, inApp, FAM, famOf, MOODS, nextUp, epCode, runtime, esc, posterHTML } from './data.js';
 import { sceneSVG, ERA, eraOf, BADGE, GATE } from './scenes.js';
 import { SFX, unlock, setSound } from './sound.js';
 import { playSequence, loading, skip, cancel } from './load.js';
@@ -181,7 +181,7 @@ function cardHTML(it, i) {
   let st = '';
   if (it.state === 'watched') st = '<span class="st watched"></span>';
   else if (it.kind === 'show' && it.state === 'started') { const n = nextUp(it); if (n) st = `<span class="next">Next ${epCode(n)}</span>`; }
-  else if (it.state === 'started') st = '<i class="prog"></i>';
+  else if (it.state === 'started') st = `<i class="prog"${it.length ? ` style="--p:${Math.round(it.resume / it.length * 100)}%"` : ''}></i>`;
   return `<button class="card" data-i="${i}" aria-label="${esc(it.title)}">${posterHTML(it)}${st}</button>`;
 }
 // two stacked backdrops so a new one can fade over the old
@@ -196,17 +196,24 @@ function backdrop(bg, it) {
 }
 const reveal = (el, dy = '.6rem') => motion() && el.animate([{ opacity: 0, transform: `translateY(${dy})` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.16,1,.3,1)' });
 
-let pending = null; // what the player is showing, for the "Finished it?" question
+let DIAG = false; // a test run: the player reports what it saw
+let pending = null; // what the outside player is showing, for the "Finished it?" question
+// formats the built-in player tries; anything else, or a file it can't decode, goes to your own player
+const PLAYABLE = /\.(mp4|m4v|mkv|webm|mov|ogv)$/i;
 async function playItem(it, ep) {
   if (it.kind === 'show' && !ep) ep = nextUp(it);
   if (it.kind === 'show' && !ep) return toast('No episodes found for this series.');
   SFX.select();
+  const builtIn = L.settings.inAppPlayer !== false && PLAYABLE.test((ep || it).path || '');
   const same = L.items.filter(x => x.id !== it.id && era(x) === era(it)).map(x => x.title);
-  const r = await playSequence(it, ep, { laserdisc: L.settings.laserdisc, motion: motion(), titles: shuffle(same), launch: () => api.play(it.id, ep?.id) });
+  const launch = builtIn ? async () => go('player', { it, ep, path: await api.openInApp(it.id, ep?.id) }) : () => api.play(it.id, ep?.id);
+  const r = await playSequence(it, ep, { laserdisc: L.settings.laserdisc, motion: motion(), titles: shuffle(same), launch, ...(builtIn && { note: '', hold: 1400 }) });
   if (r.error) return toast(r.error);
   if (!r.launched) return;
-  if (!motion()) toast(`Playing ${it.title}${ep ? ' ' + epCode(ep) : ''} in your player.`);
-  pending = { id: it.id, ep: ep?.id, t0: Date.now() };
+  if (!builtIn) {
+    if (!motion()) toast(`Playing ${it.title}${ep ? ' ' + epCode(ep) : ''} in your player.`);
+    pending = { id: it.id, ep: ep?.id, t0: Date.now() };
+  }
   if (it.state === 'unwatched') it.state = 'started';
   if (ep && ep.state === 'unwatched') ep.state = 'started';
   it.lastPlayed = Date.now() / 1000;
@@ -467,7 +474,7 @@ room('detail', {
       <div class="meta">${[it.year, !show && runtime(it.runtime), it.rating && '★ ' + it.rating.toFixed(1), it.mpaa, it.resolution, show && `${it.episodes.length} episodes`, onWatchlist(it) && 'On your watchlist'].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div>
       ${it.plot ? `<p class="plot">${esc(it.plot)}</p>` : ''}
       ${people.length ? `<dl class="people">${people.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
-      <div class="acts"><button class="btn play" data-a="play">${ICON.play}${show && n ? 'Play ' + epCode(n) : 'Play'}</button>
+      <div class="acts"><button class="btn play" data-a="play">${ICON.play}${show && n ? 'Play ' + epCode(n) : it.resume > 30 ? `Resume <small>${clock(it.resume)}</small>` : 'Play'}</button>
         ${show ? '' : `<button class="btn" data-a="watch">${it.state === 'watched' ? 'Mark unwatched' : 'Mark watched'}</button>`}
         <button class="btn" data-a="folder">Show in folder</button></div>${L.trakt.user ? rateHTML(L.trakt.ratings[it.id] || 0) : ''}</div>
       ${show ? `<div class="eps"><div class="seasons">${seasons.map(s => `<button class="chip${s === this.season ? ' sel' : ''}" data-s="${s}">${s === 0 ? 'Specials' : 'Season ' + s}</button>`).join('')}</div><div class="list">${it.episodes.filter(e => e.season === this.season).sort((a, b) => a.episode - b.episode).map(e => `<button class="ep ${e.state}${n && e.id === n.id ? ' next' : ''}" data-e="${e.id}"><code>${epCode(e)}</code><span>${esc(e.title || 'Episode ' + e.episode)}</span><em>${e.state === 'watched' ? '✓' : e.state === 'started' ? '◐' : ''}</em></button>`).join('')}</div></div>`
@@ -562,6 +569,7 @@ const SWITCHES = [
   ['laserdisc', 'LaserDisc era', 'Films from 1980 to 1990 load as LaserDiscs instead of VHS.'],
   ['sound', 'Sound', 'Dial clicks, machine sounds and room cuts.'],
   ['motion', 'Motion', 'Cinematic cuts and the load sequence. Off means quick fades and straight to play.'],
+  ['inAppPlayer', 'Built-in player', 'Plays MP4, MKV and WebM inside Projector and remembers where you stopped. Off opens everything in your own player.'],
 ];
 room('booth', {
   name: 'Booth',
@@ -688,6 +696,195 @@ room('booth', {
   },
 });
 
+// ---------- the built-in player ----------
+const clock = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+const PI = {
+  play: ICON.play,
+  pause: '<svg viewBox="0 0 10 10"><path d="M2 1h2.2v8H2zM5.8 1H8v8H5.8z" fill="currentColor"/></svg>',
+  back: '<svg viewBox="0 0 20 20"><path d="M9 4.5A6 6 0 1 1 4 10" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 1.5v6L5.5 4.5z" fill="currentColor"/><text x="10.5" y="13.2" font-size="5.6" text-anchor="middle" fill="currentColor" font-family="Bahnschrift">10</text></svg>',
+  fwd: '<svg viewBox="0 0 20 20"><path d="M11 4.5A6 6 0 1 0 16 10" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 1.5v6l3.5-3z" fill="currentColor"/><text x="9.5" y="13.2" font-size="5.6" text-anchor="middle" fill="currentColor" font-family="Bahnschrift">30</text></svg>',
+  subs: '<svg viewBox="0 0 20 20"><rect x="2" y="4" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 11.5h4M11 11.5h4M5 8.5h7" stroke="currentColor" stroke-width="1.5"/></svg>',
+  vol: '<svg viewBox="0 0 20 20"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor"/><path d="M13 7a4 4 0 0 1 0 6M15.5 4.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+  mute: '<svg viewBox="0 0 20 20"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor"/><path d="M13 7.5l5 5M18 7.5l-5 5" stroke="currentColor" stroke-width="1.5"/></svg>',
+  ext: '<svg viewBox="0 0 20 20"><path d="M11 3h6v6M17 3l-8 8M14 12v5H3V6h5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+  full: '<svg viewBox="0 0 20 20"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+};
+const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('player.' + k); localStorage.setItem('player.' + k, v); } catch { return null; } };
+async function openOutside(it, ep) {
+  try { await api.play(it.id, ep?.id); } catch (e) { return toast(String(e)); }
+  pending = { id: it.id, ep: ep?.id, t0: Date.now() };
+}
+room('player', {
+  name: 'Now playing',
+  build() {
+    const b = (p, label, extra = '') => `<button class="pb${extra}" tabindex="-1" data-p="${p}" aria-label="${label}">${PI[p] || ''}</button>`;
+    this.el.innerHTML = `<video playsinline preload="auto"></video><div class="shade"></div>
+      <div class="pausecard"><small>Paused</small><h1></h1><p></p></div>
+      <div class="flash"></div><div class="notice"></div>
+      <div class="top"><div class="kicker"><i></i><span></span></div><h2></h2></div>
+      <div class="bottom"><div class="tl"><div class="buf"></div><div class="done"></div><div class="knob"></div><div class="tip"></div></div>
+        <div class="bar"><div class="grp">${b('toggle', 'Play or pause')}${b('back', 'Back 10 seconds')}${b('fwd', 'Forward 30 seconds')}<span class="time"></span></div>
+          <div class="grp"><span class="ends"></span>${b('subs', 'Subtitles', ' subs')}${b('mute', 'Sound')}<input class="vol" type="range" min="0" max="1" step=".05" tabindex="-1" aria-label="Volume">${b('ext', 'Open in my player')}${b('full', 'Full screen')}</div></div></div>
+      <div class="endcard"></div>`;
+    const v = this.v = $('video', this.el);
+    v.volume = +(pref('volume') ?? 1);
+    $('.vol', this.el).value = v.volume;
+    v.addEventListener('timeupdate', () => this.paint());
+    v.addEventListener('progress', () => this.paint());
+    v.addEventListener('loadedmetadata', () => this.ready());
+    v.addEventListener('playing', () => { this.el.classList.remove('paused'); this.wake(); this.scrobble('start'); this.checkSound(); });
+    v.addEventListener('pause', () => { if (v.ended || !this.it) return; this.el.classList.add('paused'); this.wake(true); this.save(); this.scrobble('pause'); });
+    v.addEventListener('ended', () => this.ended());
+    v.addEventListener('error', () => this.failed(`error ${v.error?.code}`));
+    v.addEventListener('volumechange', () => { this.paintVol(); pref('volume', v.volume); });
+    v.addEventListener('click', () => this.toggle());
+    v.addEventListener('dblclick', () => toggleFull());
+    this.el.addEventListener('mousemove', () => this.wake());
+    $('.vol', this.el).addEventListener('input', e => { v.volume = +e.target.value; v.muted = false; });
+    this.el.addEventListener('click', e => {
+      const p = e.target.closest('[data-p]')?.dataset.p; if (!p) return;
+      ({ toggle: () => this.toggle(), back: () => this.seek(-10), fwd: () => this.seek(30), subs: () => this.cycleSubs(), mute: () => { v.muted = !v.muted; }, ext: () => this.outside(), full: () => toggleFull(), next: () => this.playNext(), done: () => back() })[p]?.();
+    });
+    // the timeline: click or drag to seek, hover for a time
+    const tl = $('.tl', this.el), tip = $('.tip', this.el);
+    const at = e => { const r = tl.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1); };
+    tl.addEventListener('pointermove', e => { const f = at(e); tip.textContent = clock(f * (v.duration || 0)); tip.style.left = f * 100 + '%'; });
+    tl.addEventListener('pointerdown', e => {
+      tl.setPointerCapture(e.pointerId); this.scrub = true;
+      const move = ev => { if (v.duration) { v.currentTime = at(ev) * v.duration; this.paint(); } };
+      move(e); tl.onpointermove = move;
+      tl.onpointerup = () => { tl.onpointermove = null; this.scrub = false; };
+    });
+  },
+  enter(arg) { document.body.classList.add('playing'); this.load(arg.it, arg.ep, arg.path); },
+  async load(it, ep, path) {
+    const v = this.v, f = FAM[famOf(it)];
+    Object.assign(this, { it, ep, path, marked: false, scrobbling: false, lastSave: Date.now(), next: null });
+    clearTimeout(this.countT); this.el.classList.remove('ending', 'paused');
+    this.el.style.setProperty('--tint', f.acc);
+    $('.top .kicker span', this.el).textContent = ep ? `${it.title} · ${epCode(ep)}` : `${it.kind === 'show' ? 'Series' : 'Film'} · ${f.name}`;
+    const h = $('.top h2', this.el); h.className = 't-' + f.type; h.textContent = ep ? ep.title || 'Episode ' + ep.episode : it.title;
+    const pc = $('.pausecard', this.el); $('h1', pc).className = 't-' + f.type; $('h1', pc).textContent = it.title; $('p', pc).textContent = ep ? `${epCode(ep)}${ep.title ? ' · ' + ep.title : ''}` : it.tagline || it.plot || '';
+    [...v.querySelectorAll('track')].forEach(t => { URL.revokeObjectURL(t.src); t.remove(); });
+    v.src = media(path);
+    this.subs = 0; this.paintSubs();
+    api.subtitles(path).then(list => {
+      if (this.path !== path) return;
+      list.forEach(s => v.insertAdjacentHTML('beforeend', `<track kind="subtitles" label="${esc(s.label)}" srclang="${esc(s.lang)}" src="${URL.createObjectURL(new Blob([s.vtt], { type: 'text/vtt' }))}">`));
+      const want = pref('subs'), k = [...v.textTracks].findIndex(t => want && (t.language === want || t.label === want));
+      this.setSubs(k + 1);
+    }).catch(() => {});
+    // the load sequence's last card is still up: start once it has faded
+    const start = () => {
+      if (this.path !== path) return;
+      if (loading()) return setTimeout(start, 150);
+      // a test run starts with no key press, which autoplay rules may refuse with sound
+      v.play().catch(e => { if (DIAG && !v.muted) { this.report('autoplay: ' + e.message); v.muted = true; return start(); } this.note(`Press Enter to play. (${e.message})`); });
+    };
+    start();
+  },
+  ready() {
+    const v = this.v, t = this.ep || this.it;
+    if (!v.videoWidth && !v.videoHeight) return this.failed('no picture');
+    if (t.resume > 30 && t.resume < v.duration * .95) { v.currentTime = t.resume; this.note(`Resumed at ${clock(t.resume)}. Home starts from the beginning.`); }
+    this.paint();
+  },
+  paint() {
+    const v = this.v, d = v.duration || 0, t = v.currentTime, f = d ? t / d * 100 : 0;
+    const buf = d && v.buffered.length ? v.buffered.end(v.buffered.length - 1) / d * 100 : 0;
+    $('.done', this.el).style.width = f + '%'; $('.knob', this.el).style.left = f + '%'; $('.buf', this.el).style.width = buf + '%';
+    $('.time', this.el).innerHTML = `<b>${clock(t)}</b> / ${clock(d)}`;
+    $('.ends', this.el).textContent = d ? 'Ends ' + new Date(Date.now() + (d - t) * 1000 / (v.playbackRate || 1)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+    $('[data-p="toggle"]', this.el).innerHTML = v.paused ? PI.play : PI.pause;
+    $('.pausecard small', this.el).textContent = `Paused at ${clock(t)} of ${clock(d)}`;
+    if (!v.paused && Date.now() - this.lastSave > 30000) this.save();
+  },
+  paintVol() { const v = this.v; $('[data-p="mute"]', this.el).innerHTML = v.muted || !v.volume ? PI.mute : PI.vol; $('.vol', this.el).value = v.muted ? 0 : v.volume; },
+  // controls show on any input and fade after three quiet seconds of playback
+  wake(stay) {
+    this.el.classList.add('osd'); document.body.classList.add('osd');
+    clearTimeout(this.idleT);
+    if (!stay && !this.v.paused) this.idleT = setTimeout(() => { this.el.classList.remove('osd'); document.body.classList.remove('osd'); }, 3000);
+  },
+  note(text, html = '') { const n = $('.notice', this.el); n.innerHTML = esc(text) + html; n.classList.add('on'); clearTimeout(this.noteT); this.noteT = setTimeout(() => n.classList.remove('on'), 9000); },
+  flash(text) { const f = $('.flash', this.el); f.textContent = text; if (motion()) f.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.8)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: .25 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.15)' }], { duration: 700, easing: 'ease-out' }); },
+  toggle() { const v = this.v; if (v.paused) v.play().catch(() => {}); else v.pause(); },
+  seek(s) { const v = this.v; if (!v.duration) return; v.currentTime = clamp(v.currentTime + s, 0, v.duration - .5); this.flash((s > 0 ? '+' : '−') + Math.abs(s) + 's'); this.wake(); this.paint(); },
+  volume(d) { const v = this.v; v.muted = false; v.volume = clamp(Math.round((v.volume + d) * 20) / 20, 0, 1); this.flash(`Volume ${Math.round(v.volume * 100)}`); },
+  cycleSubs() { const n = this.v.textTracks.length; if (!n) return this.note('No subtitle files next to this video.'); this.setSubs((this.subs + 1) % (n + 1)); const t = this.v.textTracks[this.subs - 1]; pref('subs', t ? t.language || t.label : ''); this.flash(t ? t.label : 'Subtitles off'); },
+  setSubs(k) { [...this.v.textTracks].forEach((t, j) => t.mode = j === k - 1 ? 'showing' : 'disabled'); this.subs = k; this.paintSubs(); },
+  paintSubs() { $('.subs', this.el).classList.toggle('on', this.subs > 0); },
+  pct() { const v = this.v; return v.duration ? v.currentTime / v.duration * 100 : 0; },
+  scrobble(action) { if (action === 'start' && this.scrobbling) return; this.scrobbling = action === 'start'; api.scrobble(this.it.id, this.ep?.id, action, this.pct()).catch(() => {}); },
+  save() {
+    const v = this.v, t = this.ep || this.it;
+    if (!t || !v.duration || this.marked) return;
+    this.lastSave = Date.now();
+    t.resume = v.currentTime > 30 ? Math.floor(v.currentTime) : 0; t.length = Math.floor(v.duration);
+    api.progress(this.it.id, this.ep?.id, t.resume, t.length).catch(() => {});
+  },
+  // most of the way through counts as watched, so the end credits needn't be sat through
+  finish() {
+    if (this.marked || !this.it) return;
+    if (this.pct() >= 90) { this.marked = true; (this.ep || this.it).resume = 0; rooms.detail.mark(this.it, this.ep, 'watched'); }
+    else { this.save(); if (this.scrobbling) this.scrobble('pause'); }
+  },
+  checkSound() {
+    clearTimeout(this.soundT);
+    this.soundT = setTimeout(() => {
+      const v = this.v;
+      if (v.paused || v.muted || !v.volume || v.webkitAudioDecodedByteCount !== 0) return;
+      this.note("No sound? This file's audio format (often Dolby or DTS) needs your own player. ", '<button class="btn small" data-p="ext">Open in my player</button>');
+    }, 4000);
+    if (DIAG && !this.diagSeeked) { this.diagSeeked = true; setTimeout(() => { this.report('playing'); this.v.currentTime = 20; setTimeout(() => this.report('seeked to 20'), 1500); }, 5000); }
+  },
+  report(what) { const v = this.v; api.diag(JSON.stringify({ what, file: this.path, w: v.videoWidth, h: v.videoHeight, dur: Math.round(v.duration || 0), t: Math.round(v.currentTime), audio: v.webkitAudioDecodedByteCount, video: v.webkitVideoDecodedByteCount, subs: v.textTracks.length, err: v.error?.code || null })).catch(() => {}); },
+  failed(why) {
+    if (!this.it || cur !== this) return;
+    this.report('failed: ' + why);
+    const { it, ep } = this;
+    this.it = null; // nothing to save or mark
+    toast("Projector can't play this file's format, so it opens in your own player.");
+    this.handOff(it, ep);
+  },
+  outside() { const { it, ep } = this; this.finish(); this.it = null; this.handOff(it, ep); },
+  // leave the room (once any cut has finished), then open the file outside
+  handOff(it, ep) { if (busy) return setTimeout(() => this.handOff(it, ep), 120); back(); if (!DIAG) setTimeout(() => openOutside(it, ep), 900); },
+  ended() {
+    this.finish();
+    const { it, ep } = this, eps = ep ? [...it.episodes].sort((a, b) => a.season - b.season || a.episode - b.episode) : [];
+    this.next = ep ? eps[eps.indexOf(ep) + 1] : null;
+    const card = $('.endcard', this.el), f = FAM[famOf(it)], nx = this.next;
+    card.innerHTML = nx ? `<small>Up next</small><h2 class="t-${f.type}">${epCode(nx)}${nx.title ? ' · ' + esc(nx.title) : ''}</h2><svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle class="run" cx="20" cy="20" r="17"/></svg><div class="acts"><button class="btn play" data-p="next">${ICON.play}Play now</button><button class="btn" data-p="done">Back</button></div>`
+      : `<small>The end</small><h2 class="t-${f.type}">${esc(it.title)}</h2><p>Marked watched.</p>`;
+    this.el.classList.add('ending');
+    $('.btn.play', card)?.focus({ preventScroll: true });
+    this.countT = setTimeout(() => nx ? this.playNext() : back(), nx ? 10000 : 3500);
+  },
+  async playNext() {
+    clearTimeout(this.countT);
+    const { it, next } = this; if (!next) return;
+    try { this.load(it, next, await api.openInApp(it.id, next.id)); } catch (e) { toast(String(e)); back(); }
+  },
+  leave() {
+    clearTimeout(this.countT); clearTimeout(this.idleT); clearTimeout(this.soundT);
+    this.finish();
+    const v = this.v; v.pause(); v.removeAttribute('src'); v.load();
+    [...v.querySelectorAll('track')].forEach(t => { URL.revokeObjectURL(t.src); t.remove(); });
+    this.it = null; this.path = null;
+    document.body.classList.remove('playing', 'osd'); this.el.classList.remove('osd', 'ending', 'paused');
+    dirtyAll();
+  },
+  key(k) {
+    if (this.el.classList.contains('ending')) { if (k === 'ok' || k === 'alt') { this.next ? this.playNext() : back(); return true; } return k !== 'back'; }
+    const acts = { ok: () => this.toggle(), alt: () => this.toggle(), left: () => this.seek(-10), right: () => this.seek(10), pgup: () => this.seek(-30), pgdn: () => this.seek(30), up: () => this.volume(.05), down: () => this.volume(-.05), home: () => { this.v.currentTime = 0; this.flash('From the start'); }, start: () => this.wake() };
+    if (!acts[k]) return false;
+    acts[k](); return true;
+  },
+  letter(ch) { ({ f: () => toggleFull(), m: () => { this.v.muted = !this.v.muted; this.flash(this.v.muted ? 'Muted' : 'Sound on'); }, s: () => this.cycleSubs(), c: () => this.cycleSubs(), o: () => this.outside() })[ch]?.(); this.wake(); },
+  wheel(d) { this.volume(-d * .05); },
+});
+
 // ---------- "Finished it?" ----------
 const modal = {
   open: false, ret: null,
@@ -732,7 +929,8 @@ addEventListener('resize', () => { if (cur?.cards) cur.setI(cur.i, true); });
   if (inApp && L.settings.roots.length && !L.items.length) try { L = await api.scan(); } catch (e) { toast(String(e)); }
   setSound(L.settings.sound !== false);
   document.body.classList.toggle('calm', !motion());
-  const q = new URLSearchParams(location.search);
+  const q = new URLSearchParams(location.search.slice(1) || (inApp && await api.startQuery().catch(() => '')) || '');
+  DIAG = q.has('diag');
   await go(q.get('room') || 'lobby', q.get('item') ? byId(q.get('item')) || L.items[+q.get('item')] : null);
   if (q.get('chip')) cur.setChip?.(+q.get('chip'));
   if (q.get('play') != null) playItem(L.items[+q.get('play')]);

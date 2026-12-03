@@ -19,6 +19,9 @@ pub struct Episode {
     pub size: u64,
     pub state: String,
     pub last_played: u64,
+    /// where the built-in player stopped, and the file's length, in seconds
+    pub resume: u64,
+    pub length: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
@@ -52,6 +55,8 @@ pub struct Item {
     pub last_played: u64,
     pub added: u64,
     pub source: String,
+    pub resume: u64,
+    pub length: u64,
 }
 
 const VIDEO: &[&str] = &[
@@ -366,6 +371,8 @@ pub fn scan(roots: &[String], old: &[Item]) -> Vec<Item> {
         if let Some(p) = prev.get(it.id.as_str()) {
             it.state = p.state.clone();
             it.last_played = p.last_played;
+            it.resume = p.resume;
+            it.length = p.length;
             it.added = p.added;
             it.tmdb_tried = p.tmdb_tried;
             let fill = |a: &mut String, b: &String| {
@@ -405,6 +412,8 @@ pub fn scan(roots: &[String], old: &[Item]) -> Vec<Item> {
                 if let Some(pe) = eps.get(e.id.as_str()) {
                     e.state = pe.state.clone();
                     e.last_played = pe.last_played;
+                    e.resume = pe.resume;
+                    e.length = pe.length;
                     if e.title.is_empty() {
                         e.title = pe.title.clone();
                     }
@@ -423,6 +432,49 @@ pub fn scan(roots: &[String], old: &[Item]) -> Vec<Item> {
         }
     }
     out.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()).then(a.year.cmp(&b.year)));
+    out
+}
+
+#[derive(Serialize)]
+pub struct Sub {
+    pub label: String,
+    pub lang: String,
+    pub vtt: String,
+}
+
+/// Subtitle files beside a video ("Film.srt", "Film.en.srt", "Film.English.forced.vtt"), as WebVTT text.
+pub fn subtitles(video: &Path) -> Vec<Sub> {
+    let (Some(dir), Some(stem)) = (video.parent(), video.file_stem().map(|s| s.to_string_lossy().to_lowercase())) else { return vec![] };
+    let Ok(rd) = fs::read_dir(dir) else { return vec![] };
+    let mut out = vec![];
+    for e in rd.flatten() {
+        let p = e.path();
+        let ext = p.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let name = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        if (ext != "srt" && ext != "vtt") || !name.to_lowercase().starts_with(&stem) {
+            continue;
+        }
+        let Ok(bytes) = fs::read(&p) else { continue };
+        // old subtitle files are often Windows-1252; reading them as Latin-1 keeps most accents
+        let text = String::from_utf8(bytes).unwrap_or_else(|e| e.into_bytes().iter().map(|&b| b as char).collect());
+        let tag = name.get(stem.len()..).unwrap_or("").trim_matches(|c: char| ".-_ ".contains(c)).to_string();
+        out.push(Sub {
+            label: if tag.is_empty() { "Subtitles".into() } else { tag.replace('.', " ") },
+            lang: tag.split('.').next().unwrap_or("").to_lowercase(),
+            vtt: if ext == "vtt" { text.trim_start_matches('\u{feff}').to_string() } else { srt_to_vtt(&text) },
+        });
+    }
+    out.sort_by(|a, b| a.label.cmp(&b.label));
+    out
+}
+
+pub fn srt_to_vtt(s: &str) -> String {
+    let mut out = String::from("WEBVTT\n\n");
+    for line in s.trim_start_matches('\u{feff}').lines() {
+        // only the timing lines change: 00:01:02,500 becomes 00:01:02.500
+        out.push_str(&if line.contains("-->") { line.replace(',', ".") } else { line.to_string() });
+        out.push('\n');
+    }
     out
 }
 
@@ -445,6 +497,21 @@ mod tests {
         assert!(ep_re().is_match("Chernobyl.S01E02.1080p.mkv"));
         assert!(ep_re().is_match("The Office - 2x05 - Halloween.avi"));
         assert!(!ep_re().is_match("Heat (1995).mkv"));
+    }
+
+    #[test]
+    fn subtitle_files() {
+        assert_eq!(srt_to_vtt("\u{feff}1\r\n00:00:01,500 --> 00:00:03,000\r\nHi, you\r\n"), "WEBVTT\n\n1\n00:00:01.500 --> 00:00:03.000\nHi, you\n");
+        let dir = std::env::temp_dir().join(format!("projector-subs-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("Heat (1995).mkv"), b"").unwrap();
+        fs::write(dir.join("Heat (1995).en.srt"), b"1\n00:00:01,000 --> 00:00:02,000\nCaf\xe9\n").unwrap();
+        fs::write(dir.join("Heat (1995).vtt"), "WEBVTT\n").unwrap();
+        fs::write(dir.join("Other.srt"), b"").unwrap();
+        let subs = subtitles(&dir.join("Heat (1995).mkv"));
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(subs.iter().map(|s| (s.label.as_str(), s.lang.as_str())).collect::<Vec<_>>(), [("Subtitles", ""), ("en", "en")]);
+        assert!(subs[1].vtt.contains("Café"));
     }
 
     #[test]

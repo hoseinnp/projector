@@ -22,10 +22,11 @@ pub struct Settings {
     pub motion: bool,
     pub trakt_id: String,
     pub trakt_secret: String,
+    pub in_app_player: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
-        Settings { roots: vec![], tmdb_key: String::new(), laserdisc: true, sound: true, motion: true, trakt_id: String::new(), trakt_secret: String::new() }
+        Settings { roots: vec![], tmdb_key: String::new(), laserdisc: true, sound: true, motion: true, trakt_id: String::new(), trakt_secret: String::new(), in_app_player: true }
     }
 }
 
@@ -119,46 +120,108 @@ fn set_watch_state(app: AppHandle, state: State<AppState>, id: String, episode: 
             let e = it.episodes.iter_mut().find(|e| &e.id == eid).ok_or("episode not found")?;
             e.state = value.clone();
             e.last_played = now();
+            if value == "watched" {
+                e.resume = 0;
+            }
             roll_up(it);
             it.last_played = now();
         }
         None => {
             it.state = value.clone();
             it.last_played = now();
+            if value == "watched" {
+                it.resume = 0;
+            }
         }
     }
     trakt::changed(&app, &mut d, &id, episode.as_deref(), value == "watched");
     save(&d)
 }
 
+/// Marks a title started and returns its file and running time in minutes.
+fn begin(d: &mut Data, id: &str, episode: Option<&str>) -> Result<(String, u32), String> {
+    let it = d.items.iter_mut().find(|i| i.id == id).ok_or("not in library")?;
+    let p = match episode {
+        Some(eid) => {
+            let e = it.episodes.iter_mut().find(|e| e.id == eid).ok_or("episode not found")?;
+            if e.state == "unwatched" {
+                e.state = "started".into();
+            }
+            e.last_played = now();
+            e.path.clone()
+        }
+        None => it.path.clone(),
+    };
+    if it.state == "unwatched" {
+        it.state = "started".into();
+    }
+    it.last_played = now();
+    let runtime = it.runtime;
+    save(d)?;
+    if !PathBuf::from(&p).is_file() {
+        return Err("The file isn't there any more. Its drive may be offline.".into());
+    }
+    Ok((p, runtime))
+}
+
+/// For the built-in player: marks the title started and returns the file to play.
+#[tauri::command]
+fn open_in_app(state: State<AppState>, id: String, episode: Option<String>) -> Result<String, String> {
+    begin(&mut state.0.lock().unwrap(), &id, episode.as_deref()).map(|(p, _)| p)
+}
+
+/// Where the built-in player is, so it can resume there.
+#[tauri::command]
+fn set_progress(state: State<AppState>, id: String, episode: Option<String>, position: u64, length: u64) -> Result<(), String> {
+    let mut d = state.0.lock().unwrap();
+    let it = d.items.iter_mut().find(|i| i.id == id).ok_or("not in library")?;
+    let (resume, len) = match &episode {
+        Some(eid) => {
+            let e = it.episodes.iter_mut().find(|e| &e.id == eid).ok_or("episode not found")?;
+            (&mut e.resume, &mut e.length)
+        }
+        None => (&mut it.resume, &mut it.length),
+    };
+    *resume = position;
+    *len = length;
+    save(&d)
+}
+
+/// Trakt "watching now" from the built-in player, which knows the real position.
+#[tauri::command]
+fn player_scrobble(app: AppHandle, state: State<AppState>, id: String, episode: Option<String>, action: String, progress: f32) {
+    let action = if action == "start" { "start" } else { "pause" };
+    trakt::scrobble(&app, &mut state.0.lock().unwrap(), &id, episode.as_deref(), action, progress);
+}
+
+#[tauri::command]
+fn subtitles(path: String) -> Vec<library::Sub> {
+    library::subtitles(std::path::Path::new(&path))
+}
+
+/// PROJECTOR_QUERY opens a room or plays a title on start, like the ?room= options in a browser.
+#[tauri::command]
+fn start_query() -> String {
+    std::env::var("PROJECTOR_QUERY").unwrap_or_default()
+}
+
+/// Test runs (PROJECTOR_DATA set) write what the player saw here.
+#[tauri::command]
+fn diag(state: State<AppState>, text: String) {
+    use std::io::Write;
+    if std::env::var_os("PROJECTOR_DATA").is_some() {
+        let d = state.0.lock().unwrap();
+        if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(d.dir.join("diag.txt")) {
+            let _ = writeln!(f, "{text}");
+        }
+    }
+}
+
 /// Opens the file with Windows' default app and reports back when that player exits.
 #[tauri::command]
 fn play(app: AppHandle, state: State<AppState>, id: String, episode: Option<String>) -> Result<(), String> {
-    let path = {
-        let mut d = state.0.lock().unwrap();
-        let it = d.items.iter_mut().find(|i| i.id == id).ok_or("not in library")?;
-        let p = match &episode {
-            Some(eid) => {
-                let e = it.episodes.iter_mut().find(|e| &e.id == eid).ok_or("episode not found")?;
-                if e.state == "unwatched" {
-                    e.state = "started".into();
-                }
-                e.last_played = now();
-                e.path.clone()
-            }
-            None => it.path.clone(),
-        };
-        if it.state == "unwatched" {
-            it.state = "started".into();
-        }
-        it.last_played = now();
-        save(&d)?;
-        p
-    };
-    if !PathBuf::from(&path).is_file() {
-        return Err("The file isn't there any more. Its drive may be offline.".into());
-    }
-    trakt::scrobble(&app, &mut state.0.lock().unwrap(), &id, episode.as_deref(), "start", 0);
+    let (path, runtime) = begin(&mut state.0.lock().unwrap(), &id, episode.as_deref())?;
+    trakt::scrobble(&app, &mut state.0.lock().unwrap(), &id, episode.as_deref(), "start", 0.0);
     std::thread::spawn(move || {
         use std::os::windows::process::CommandExt;
         let t0 = std::time::Instant::now();
@@ -166,7 +229,9 @@ fn play(app: AppHandle, state: State<AppState>, id: String, episode: Option<Stri
         let status = std::process::Command::new("cmd").raw_arg(format!("/C start \"\" /WAIT \"{path}\"")).creation_flags(0x0800_0000).status();
         let secs = t0.elapsed().as_secs();
         if secs >= 15 {
-            trakt::scrobble(&app, &mut app.state::<AppState>().0.lock().unwrap(), &id, episode.as_deref(), "pause", secs);
+            // shortcut: the default player can't report its position, so this guesses from wall time; the built-in player reports it
+            let progress = if runtime > 0 { secs as f32 / (runtime as f32 * 60.0) * 100.0 } else { 0.0 };
+            trakt::scrobble(&app, &mut app.state::<AppState>().0.lock().unwrap(), &id, episode.as_deref(), "pause", progress.max(1.0));
         }
         let _ = app.emit("player-closed", serde_json::json!({ "id": id, "episode": episode, "seconds": secs, "ok": status.map(|s| s.success()).unwrap_or(false) }));
     });
@@ -209,7 +274,8 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let dir = app.path().app_data_dir()?;
+            // PROJECTOR_DATA points a test run at a throwaway library instead of yours
+            let dir = std::env::var_os("PROJECTOR_DATA").map(PathBuf::from).map_or_else(|| app.path().app_data_dir(), Ok)?;
             // files edited in Notepad may start with a byte order mark, which serde_json rejects
             let read = |name: &str| fs::read_to_string(dir.join(name)).ok().map(|s| s.trim_start_matches('\u{feff}').to_string());
             let settings = read("settings.json").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
@@ -220,7 +286,7 @@ fn main() {
             app.manage(AppState(Mutex::new(d)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_state, set_settings, pick_folder, scan_library, set_watch_state, play, reveal, fetch_metadata, trakt_connect, trakt_disconnect, trakt_sync, trakt_rate])
+        .invoke_handler(tauri::generate_handler![get_state, set_settings, pick_folder, scan_library, set_watch_state, play, open_in_app, set_progress, player_scrobble, subtitles, diag, start_query, reveal, fetch_metadata, trakt_connect, trakt_disconnect, trakt_sync, trakt_rate])
         .run(tauri::generate_context!())
         .expect("error while running Projector");
 }

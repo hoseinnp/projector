@@ -8,6 +8,8 @@ export const on = (ev, fn) => inApp ? T.event.listen(ev, e => fn(e.payload)) : (
 const emit = (ev, p) => (listeners[ev] || []).forEach(fn => fn(p));
 
 export const art = p => !p ? '' : inApp ? T.core.convertFileSrc(p) : p;
+// a video file for the built-in player; in a browser, ?video=<url> stands in for every file
+export const media = p => inApp ? T.core.convertFileSrc(p) : new URLSearchParams(location.search).get('video') || '';
 export const win = inApp ? T.window.getCurrentWindow() : null;
 
 // ---- demo library ----
@@ -68,7 +70,7 @@ function demoState() {
   });
   // demo Trakt account, so the watchlist shelf and ratings can be seen in a browser
   const trakt = { user: 'demo', lastSync: 1700002000, watchlist: ['d3', 'd12', 'd27', 'd33', 'd36'], ratings: { d6: 9 }, pending: 0 };
-  return { settings: { roots: ['C:\\Films', 'D:\\Series'], tmdbKey: '', laserdisc: true, sound: true, motion: true, traktId: '', traktSecret: '' }, items, artDir: '', trakt };
+  return { settings: { roots: ['C:\\Films', 'D:\\Series'], tmdbKey: '', laserdisc: true, sound: true, motion: true, traktId: '', traktSecret: '', inAppPlayer: true }, items, artDir: '', trakt };
 }
 
 let demo = null;
@@ -87,6 +89,9 @@ const call = async (cmd, args = {}) => {
     case 'play': setTimeout(() => emit('player-closed', { id: args.id, episode: args.episode, seconds: 5400, ok: true }), 6000); return null;
     case 'fetch_metadata': throw 'Metadata needs the desktop app.';
     case 'trakt_connect': throw 'Trakt needs the desktop app.';
+    case 'open_in_app': { const it = demo.items.find(i => i.id === args.id); return args.episode ? it.episodes.find(e => e.id === args.episode).path : it.path; }
+    case 'set_progress': { const it = demo.items.find(i => i.id === args.id), t = args.episode ? it.episodes.find(e => e.id === args.episode) : it; t.resume = args.position; t.length = args.length; return null; }
+    case 'subtitles': return [{ label: 'English', lang: 'en', vtt: 'WEBVTT\n\n00:00:01.000 --> 00:00:09.000\nThis is how subtitles look in Projector.\n' }];
     case 'trakt_sync': return structuredClone(demo);
     case 'trakt_disconnect': demo.trakt = { user: '', lastSync: 0, watchlist: [], ratings: {}, pending: 0 }; return null;
     case 'trakt_rate': if (args.rating) demo.trakt.ratings[args.id] = args.rating; else delete demo.trakt.ratings[args.id]; return null;
@@ -102,6 +107,12 @@ export const api = {
   play: (id, episode) => call('play', { id, episode: episode || null }),
   reveal: path => call('reveal', { path }),
   fetchMeta: () => call('fetch_metadata'),
+  openInApp: (id, episode) => call('open_in_app', { id, episode: episode || null }),
+  progress: (id, episode, position, length) => call('set_progress', { id, episode: episode || null, position: Math.floor(position), length: Math.floor(length) }),
+  scrobble: (id, episode, action, progress) => call('player_scrobble', { id, episode: episode || null, action, progress }),
+  subtitles: path => call('subtitles', { path }),
+  diag: text => call('diag', { text }),
+  startQuery: () => call('start_query'),
   traktConnect: () => call('trakt_connect'),
   traktDisconnect: () => call('trakt_disconnect'),
   traktSync: () => call('trakt_sync'),
