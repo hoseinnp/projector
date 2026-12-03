@@ -196,15 +196,17 @@ function backdrop(bg, it) {
 }
 const reveal = (el, dy = '.6rem') => motion() && el.animate([{ opacity: 0, transform: `translateY(${dy})` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.16,1,.3,1)' });
 
-let DIAG = false; // a test run: the player reports what it saw
+let DIAG = null; // a test run: the player reports what it saw
 let pending = null; // what the outside player is showing, for the "Finished it?" question
 // formats the built-in player tries; anything else, or a file it can't decode, goes to your own player
 const PLAYABLE = /\.(mp4|m4v|mkv|webm|mov|ogv)$/i;
+let MPV = false; // libmpv sits next to the app: everything but disc images plays inside
+const playable = p => MPV ? !/\.iso$/i.test(p) : PLAYABLE.test(p);
 async function playItem(it, ep) {
   if (it.kind === 'show' && !ep) ep = nextUp(it);
   if (it.kind === 'show' && !ep) return toast('No episodes found for this series.');
   SFX.select();
-  const builtIn = L.settings.inAppPlayer !== false && PLAYABLE.test((ep || it).path || '');
+  const builtIn = L.settings.inAppPlayer !== false && playable((ep || it).path || '');
   const same = L.items.filter(x => x.id !== it.id && era(x) === era(it)).map(x => x.title);
   const launch = builtIn ? async () => go('player', { it, ep, path: await api.openInApp(it.id, ep?.id) }) : () => api.play(it.id, ep?.id);
   const r = await playSequence(it, ep, { laserdisc: L.settings.laserdisc, motion: motion(), titles: shuffle(same), launch, ...(builtIn && { note: '', hold: 1400 }) });
@@ -569,7 +571,7 @@ const SWITCHES = [
   ['laserdisc', 'LaserDisc era', 'Films from 1980 to 1990 load as LaserDiscs instead of VHS.'],
   ['sound', 'Sound', 'Dial clicks, machine sounds and room cuts.'],
   ['motion', 'Motion', 'Cinematic cuts and the load sequence. Off means quick fades and straight to play.'],
-  ['inAppPlayer', 'Built-in player', 'Plays MP4, MKV and WebM inside Projector and remembers where you stopped. Off opens everything in your own player.'],
+  ['inAppPlayer', 'Built-in player', 'Plays your films inside Projector and remembers where you stopped. Off opens everything in your own player.'],
 ];
 room('booth', {
   name: 'Booth',
@@ -714,6 +716,46 @@ async function openOutside(it, ep) {
   try { await api.play(it.id, ep?.id); } catch (e) { return toast(String(e)); }
   pending = { id: it.id, ep: ep?.id, t0: Date.now() };
 }
+// mpv plays in a native layer under the page; this stands in for the <video> element, so the
+// player room drives either one the same way
+class MpvEngine extends EventTarget {
+  constructor() { super(); this.vol = 1; this.mute = false; this.live = false; this.reset(); on('mpv', m => this.event(m)); }
+  reset() { Object.assign(this, { t: 0, duration: NaN, paused: true, ended: false, videoWidth: 0, videoHeight: 0, error: null, textTracks: [], audio: [], aIndex: 0, buffered: { length: 0 }, playbackRate: 1, webkitAudioDecodedByteCount: 1 }); }
+  fire(n) { this.dispatchEvent(new Event(n)); }
+  get currentTime() { return this.t; }
+  set currentTime(s) { this.t = s; api.mpvCommand(['seek', s, 'absolute']).catch(() => {}); this.fire('timeupdate'); }
+  get volume() { return this.vol; }
+  set volume(x) { this.vol = x; if (this.live) api.mpvSet('volume', Math.round(x * 100)).catch(() => {}); this.fire('volumechange'); }
+  get muted() { return this.mute; }
+  set muted(x) { this.mute = !!x; if (this.live) api.mpvSet('mute', x ? 'yes' : 'no').catch(() => {}); this.fire('volumechange'); }
+  open(path) { this.reset(); this.live = true; this.room.subsUp = false; return api.mpvOpen(path, 0, this.vol, this.mute); }
+  play() { return api.mpvSet('pause', 'no'); }
+  pause() { api.mpvSet('pause', 'yes').catch(() => {}); }
+  close() { if (this.live) { this.live = false; api.mpvClose().catch(() => {}); } }
+  cycleAudio() { if (this.audio.length < 2) return null; this.aIndex = (this.aIndex + 1) % this.audio.length; const a = this.audio[this.aIndex]; api.mpvSet('aid', a.id).catch(() => {}); return a; }
+  event(m) {
+    if (!this.live) return;
+    if (m.e === 'loaded') {
+      Object.assign(this, { duration: m.duration || NaN, videoWidth: m.w, videoHeight: m.h, ended: false });
+      const eng = this;
+      this.textTracks = m.tracks.filter(t => t.type === 'sub').map(t => ({
+        id: t.id, language: t.lang, label: [t.title || t.lang.toUpperCase() || 'Subtitles', t.external && 'file'].filter(Boolean).join(' · '), _m: 'disabled',
+        get mode() { return this._m; },
+        set mode(v) { this._m = v; if (v === 'showing') api.mpvSet('sid', this.id).catch(() => {}); else if (!eng.textTracks.some(x => x._m === 'showing')) api.mpvSet('sid', 'no').catch(() => {}); },
+      }));
+      this.audio = m.tracks.filter(t => t.type === 'audio');
+      this.aIndex = Math.max(0, this.audio.findIndex(t => t.selected));
+      this.fire('loadedmetadata');
+    } else if (m.e === 'prop') {
+      if (m.name === 'time-pos') { this.t = m.value; this.fire('timeupdate'); }
+      else if (m.name === 'duration') this.duration = m.value;
+      else if (m.name === 'demuxer-cache-time') { const c = m.value; this.buffered = { length: 1, end: () => c }; this.fire('progress'); }
+      else if (m.name === 'pause' && m.value !== this.paused) { this.paused = m.value; this.fire(m.value ? 'pause' : 'playing'); }
+    } else if (m.e === 'restart' && !this.paused) this.fire('playing');
+    else if (m.e === 'end' && m.reason === 'eof') { this.ended = true; this.paused = true; this.fire('ended'); }
+    else if (m.e === 'end' && m.reason === 'error') { this.error = { code: 'mpv' }; this.fire('error'); }
+  }
+}
 room('player', {
   name: 'Now playing',
   build() {
@@ -726,54 +768,65 @@ room('player', {
         <div class="bar"><div class="grp">${b('toggle', 'Play or pause')}${b('back', 'Back 10 seconds')}${b('fwd', 'Forward 30 seconds')}<span class="time"></span></div>
           <div class="grp"><span class="ends"></span>${b('subs', 'Subtitles', ' subs')}${b('mute', 'Sound')}<input class="vol" type="range" min="0" max="1" step=".05" tabindex="-1" aria-label="Volume">${b('ext', 'Open in my player')}${b('full', 'Full screen')}</div></div></div>
       <div class="endcard"></div>`;
-    const v = this.v = $('video', this.el);
-    v.volume = +(pref('volume') ?? 1);
-    $('.vol', this.el).value = v.volume;
-    v.addEventListener('timeupdate', () => this.paint());
-    v.addEventListener('progress', () => this.paint());
-    v.addEventListener('loadedmetadata', () => this.ready());
-    v.addEventListener('playing', () => { this.el.classList.remove('paused'); this.wake(); this.scrobble('start'); this.checkSound(); });
-    v.addEventListener('pause', () => { if (v.ended || !this.it) return; this.el.classList.add('paused'); this.wake(true); this.save(); this.scrobble('pause'); });
-    v.addEventListener('ended', () => this.ended());
-    v.addEventListener('error', () => this.failed(`error ${v.error?.code}`));
-    v.addEventListener('volumechange', () => { this.paintVol(); pref('volume', v.volume); });
-    v.addEventListener('click', () => this.toggle());
-    v.addEventListener('dblclick', () => toggleFull());
+    const video = this.video = $('video', this.el);
+    this.mpv = new MpvEngine(); this.mpv.room = this;
+    this.v = video;
+    for (const v of [video, this.mpv]) {
+      v.volume = +(pref('volume') ?? 1);
+      v.addEventListener('timeupdate', () => v === this.v && this.paint());
+      v.addEventListener('progress', () => v === this.v && this.paint());
+      v.addEventListener('loadedmetadata', () => v === this.v && this.ready());
+      v.addEventListener('playing', () => { if (v !== this.v) return; this.el.classList.remove('paused'); this.paint(); this.wake(); this.scrobble('start'); this.checkSound(); });
+      v.addEventListener('pause', () => { if (v !== this.v || v.ended || !this.it) return; this.el.classList.add('paused'); this.paint(); this.wake(true); this.save(); this.scrobble('pause'); });
+      v.addEventListener('ended', () => v === this.v && this.ended());
+      v.addEventListener('error', () => v === this.v && this.failed(`error ${v.error?.code}`));
+      v.addEventListener('volumechange', () => { if (v !== this.v) return; this.paintVol(); pref('volume', v.volume); });
+    }
+    $('.vol', this.el).value = video.volume;
+    // the <video> element covers the picture either way, so it takes the clicks for both
+    video.addEventListener('click', () => this.toggle());
+    video.addEventListener('dblclick', () => toggleFull());
     this.el.addEventListener('mousemove', () => this.wake());
-    $('.vol', this.el).addEventListener('input', e => { v.volume = +e.target.value; v.muted = false; });
+    $('.vol', this.el).addEventListener('input', e => { this.v.volume = +e.target.value; this.v.muted = false; });
     this.el.addEventListener('click', e => {
       const p = e.target.closest('[data-p]')?.dataset.p; if (!p) return;
-      ({ toggle: () => this.toggle(), back: () => this.seek(-10), fwd: () => this.seek(30), subs: () => this.cycleSubs(), mute: () => { v.muted = !v.muted; }, ext: () => this.outside(), full: () => toggleFull(), next: () => this.playNext(), done: () => back() })[p]?.();
+      ({ toggle: () => this.toggle(), back: () => this.seek(-10), fwd: () => this.seek(30), subs: () => this.cycleSubs(), mute: () => { this.v.muted = !this.v.muted; }, ext: () => this.outside(), full: () => toggleFull(), next: () => this.playNext(), done: () => back() })[p]?.();
     });
     // the timeline: click or drag to seek, hover for a time
     const tl = $('.tl', this.el), tip = $('.tip', this.el);
     const at = e => { const r = tl.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1); };
-    tl.addEventListener('pointermove', e => { const f = at(e); tip.textContent = clock(f * (v.duration || 0)); tip.style.left = f * 100 + '%'; });
+    tl.addEventListener('pointermove', e => { const f = at(e); tip.textContent = clock(f * (this.v.duration || 0)); tip.style.left = f * 100 + '%'; });
     tl.addEventListener('pointerdown', e => {
       tl.setPointerCapture(e.pointerId); this.scrub = true;
-      const move = ev => { if (v.duration) { v.currentTime = at(ev) * v.duration; this.paint(); } };
+      const move = ev => { const v = this.v; if (v.duration) { v.currentTime = at(ev) * v.duration; this.paint(); } };
       move(e); tl.onpointermove = move;
       tl.onpointerup = () => { tl.onpointermove = null; this.scrub = false; };
     });
   },
   enter(arg) { document.body.classList.add('playing'); this.load(arg.it, arg.ep, arg.path); },
   async load(it, ep, path) {
-    const v = this.v, f = FAM[famOf(it)];
+    const f = FAM[famOf(it)];
+    const v = this.v = MPV ? this.mpv : this.video;
+    document.body.classList.toggle('mpv', MPV);
     Object.assign(this, { it, ep, path, marked: false, scrobbling: false, lastSave: Date.now(), next: null });
     clearTimeout(this.countT); this.el.classList.remove('ending', 'paused');
     this.el.style.setProperty('--tint', f.acc);
     $('.top .kicker span', this.el).textContent = ep ? `${it.title} · ${epCode(ep)}` : `${it.kind === 'show' ? 'Series' : 'Film'} · ${f.name}`;
     const h = $('.top h2', this.el); h.className = 't-' + f.type; h.textContent = ep ? ep.title || 'Episode ' + ep.episode : it.title;
     const pc = $('.pausecard', this.el); $('h1', pc).className = 't-' + f.type; $('h1', pc).textContent = it.title; $('p', pc).textContent = ep ? `${epCode(ep)}${ep.title ? ' · ' + ep.title : ''}` : it.tagline || it.plot || '';
-    [...v.querySelectorAll('track')].forEach(t => { URL.revokeObjectURL(t.src); t.remove(); });
-    v.src = media(path);
-    this.subs = 0; this.paintSubs();
-    api.subtitles(path).then(list => {
-      if (this.path !== path) return;
-      list.forEach(s => v.insertAdjacentHTML('beforeend', `<track kind="subtitles" label="${esc(s.label)}" srclang="${esc(s.lang)}" src="${URL.createObjectURL(new Blob([s.vtt], { type: 'text/vtt' }))}">`));
-      const want = pref('subs'), k = [...v.textTracks].findIndex(t => want && (t.language === want || t.label === want));
-      this.setSubs(k + 1);
-    }).catch(() => {});
+    this.subs = 0; this.paintSubs(); this.paintVol();
+    if (v === this.mpv) {
+      // mpv finds subtitle files itself and reads the ones inside the file; they arrive with 'loadedmetadata'
+      try { await v.open(path); } catch (e) { return this.failed(String(e)); }
+    } else {
+      [...v.querySelectorAll('track')].forEach(t => { URL.revokeObjectURL(t.src); t.remove(); });
+      v.src = media(path);
+      api.subtitles(path).then(list => {
+        if (this.path !== path) return;
+        list.forEach(s => v.insertAdjacentHTML('beforeend', `<track kind="subtitles" label="${esc(s.label)}" srclang="${esc(s.lang)}" src="${URL.createObjectURL(new Blob([s.vtt], { type: 'text/vtt' }))}">`));
+        this.pickSubs();
+      }).catch(() => {});
+    }
     // the load sequence's last card is still up: start once it has faded
     const start = () => {
       if (this.path !== path) return;
@@ -783,9 +836,12 @@ room('player', {
     };
     start();
   },
+  // the subtitle language chosen last time, if this file has it
+  pickSubs() { const want = pref('subs'), k = [...this.v.textTracks].findIndex(t => want && (t.language === want || t.label === want)); this.setSubs(k + 1); },
   ready() {
     const v = this.v, t = this.ep || this.it;
-    if (!v.videoWidth && !v.videoHeight) return this.failed('no picture');
+    if (v === this.mpv) this.pickSubs();
+    else if (!v.videoWidth && !v.videoHeight) return this.failed('no picture');
     if (t.resume > 30 && t.resume < v.duration * .95) { v.currentTime = t.resume; this.note(`Resumed at ${clock(t.resume)}. Home starts from the beginning.`); }
     this.paint();
   },
@@ -802,9 +858,14 @@ room('player', {
   paintVol() { const v = this.v; $('[data-p="mute"]', this.el).innerHTML = v.muted || !v.volume ? PI.mute : PI.vol; $('.vol', this.el).value = v.muted ? 0 : v.volume; },
   // controls show on any input and fade after three quiet seconds of playback
   wake(stay) {
-    this.el.classList.add('osd'); document.body.classList.add('osd');
+    this.osd(true);
     clearTimeout(this.idleT);
-    if (!stay && !this.v.paused) this.idleT = setTimeout(() => { this.el.classList.remove('osd'); document.body.classList.remove('osd'); }, 3000);
+    if (!stay && !this.v.paused) this.idleT = setTimeout(() => this.osd(false), 3000);
+  },
+  osd(on) {
+    this.el.classList.toggle('osd', on); document.body.classList.toggle('osd', on);
+    // mpv draws subtitles itself: lift them above the control bar while it shows
+    if (this.v === this.mpv && this.subsUp !== on) { this.subsUp = on; api.mpvSet('sub-pos', on ? 84 : 100).catch(() => {}); }
   },
   note(text, html = '') { const n = $('.notice', this.el); n.innerHTML = esc(text) + html; n.classList.add('on'); clearTimeout(this.noteT); this.noteT = setTimeout(() => n.classList.remove('on'), 9000); },
   flash(text) { const f = $('.flash', this.el); f.textContent = text; if (motion()) f.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.8)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: .25 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.15)' }], { duration: 700, easing: 'ease-out' }); },
@@ -833,12 +894,20 @@ room('player', {
     clearTimeout(this.soundT);
     this.soundT = setTimeout(() => {
       const v = this.v;
-      if (v.paused || v.muted || !v.volume || v.webkitAudioDecodedByteCount !== 0) return;
+      if (v === this.mpv || v.paused || v.muted || !v.volume || v.webkitAudioDecodedByteCount !== 0) return;
       this.note("No sound? This file's audio format (often Dolby or DTS) needs your own player. ", '<button class="btn small" data-p="ext">Open in my player</button>');
     }, 4000);
-    if (DIAG && !this.diagSeeked) { this.diagSeeked = true; setTimeout(() => { this.report('playing'); this.v.currentTime = 20; setTimeout(() => this.report('seeked to 20'), 1500); }, 5000); }
+    if (DIAG && DIAG !== 'end' && !this.diagSeeked) { this.diagSeeked = true; setTimeout(() => { this.report('playing'); this.v.currentTime = 20; setTimeout(() => { this.report('seeked to 20'); this.v.pause(); }, 1500); }, 5000); }
   },
-  report(what) { const v = this.v; api.diag(JSON.stringify({ what, file: this.path, w: v.videoWidth, h: v.videoHeight, dur: Math.round(v.duration || 0), t: Math.round(v.currentTime), audio: v.webkitAudioDecodedByteCount, video: v.webkitVideoDecodedByteCount, subs: v.textTracks.length, err: v.error?.code || null })).catch(() => {}); },
+  async report(what) {
+    const v = this.v, m = {};
+    if (v === this.mpv) {
+      if (v.textTracks[0] && v.textTracks[0].mode !== 'showing') { v.textTracks[0].mode = 'showing'; await new Promise(r => setTimeout(r, 600)); }
+      for (const k of ['audio-codec-name', 'audio-params/channel-count', 'video-codec', 'video-params/w', 'hwdec-current', 'sub-text', 'current-ao']) m[k] = await api.mpvGet(k).catch(() => null);
+    }
+    this.report2(what, m);
+  },
+  report2(what, mpv) { const v = this.v; api.diag(JSON.stringify({ what, mpv, engine: v === this.mpv ? 'mpv' : 'web', audioTracks: v.audio?.map(a => a.codec), subTracks: [...v.textTracks].map(t => t.label), file: this.path, w: v.videoWidth, h: v.videoHeight, dur: Math.round(v.duration || 0), t: Math.round(v.currentTime), audio: v.webkitAudioDecodedByteCount, video: v.webkitVideoDecodedByteCount, subs: v.textTracks.length, err: v.error?.code || null })).catch(() => {}); },
   failed(why) {
     if (!this.it || cur !== this) return;
     this.report('failed: ' + why);
@@ -869,8 +938,10 @@ room('player', {
   leave() {
     clearTimeout(this.countT); clearTimeout(this.idleT); clearTimeout(this.soundT);
     this.finish();
-    const v = this.v; v.pause(); v.removeAttribute('src'); v.load();
-    [...v.querySelectorAll('track')].forEach(t => { URL.revokeObjectURL(t.src); t.remove(); });
+    const v = this.v;
+    if (v === this.mpv) v.close();
+    else { v.pause(); v.removeAttribute('src'); v.load(); [...v.querySelectorAll('track')].forEach(t => { URL.revokeObjectURL(t.src); t.remove(); }); }
+    document.body.classList.remove('mpv');
     this.it = null; this.path = null;
     document.body.classList.remove('playing', 'osd'); this.el.classList.remove('osd', 'ending', 'paused');
     dirtyAll();
@@ -881,7 +952,12 @@ room('player', {
     if (!acts[k]) return false;
     acts[k](); return true;
   },
-  letter(ch) { ({ f: () => toggleFull(), m: () => { this.v.muted = !this.v.muted; this.flash(this.v.muted ? 'Muted' : 'Sound on'); }, s: () => this.cycleSubs(), c: () => this.cycleSubs(), o: () => this.outside() })[ch]?.(); this.wake(); },
+  letter(ch) { ({ f: () => toggleFull(), m: () => { this.v.muted = !this.v.muted; this.flash(this.v.muted ? 'Muted' : 'Sound on'); }, s: () => this.cycleSubs(), c: () => this.cycleSubs(), o: () => this.outside(), a: () => this.cycleAudio() })[ch]?.(); this.wake(); },
+  cycleAudio() {
+    if (this.v !== this.mpv) return;
+    const a = this.mpv.cycleAudio();
+    this.flash(a ? ['Audio', a.title || a.lang?.toUpperCase(), a.codec?.toUpperCase()].filter(Boolean).join(' · ') : 'Only one soundtrack');
+  },
   wheel(d) { this.volume(-d * .05); },
 });
 
@@ -930,7 +1006,8 @@ addEventListener('resize', () => { if (cur?.cards) cur.setI(cur.i, true); });
   setSound(L.settings.sound !== false);
   document.body.classList.toggle('calm', !motion());
   const q = new URLSearchParams(location.search.slice(1) || (inApp && await api.startQuery().catch(() => '')) || '');
-  DIAG = q.has('diag');
+  DIAG = q.get('diag'); // 'end' plays straight through, anything else also seeks and pauses
+  MPV = inApp && await api.mpvAvailable().catch(() => false);
   await go(q.get('room') || 'lobby', q.get('item') ? byId(q.get('item')) || L.items[+q.get('item')] : null);
   if (q.get('chip')) cur.setChip?.(+q.get('chip'));
   if (q.get('play') != null) playItem(L.items[+q.get('play')]);

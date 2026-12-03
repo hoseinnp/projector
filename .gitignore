@@ -5,3 +5,6 @@ projector-app/src-tauri/gen/
 
 # local tool settings
 .claude/
+
+# libmpv (large, GPL): fetched per projector-app/README.md
+projector-app/vendor/

@@ -14,17 +14,22 @@ Xbox controller: A choose, B back, X play, Y lobby, bumpers page.
 
 ## Built-in player
 
-MP4, MKV, WebM and MOV files play inside Projector; anything else opens in your own player, as does a file the
-built-in player can't decode. It remembers where you stopped (Resume on the detail screen), counts 90% as
-watched, offers the next episode at the end, and reports real progress to Trakt. Subtitle files beside the
-video (`Film.srt`, `Film.en.srt`, `.vtt`) are picked up; `S` cycles them.
+Films play inside Projector. mpv draws the picture (`libmpv-2.dll` next to `Projector.exe`), so Dolby, DTS,
+HEVC, 4K and HDR files play with sound, and subtitles inside MKV files show alongside subtitle files beside
+the video. Disc images (`.iso`) open in your own player. The player remembers where you stopped (Resume on the
+detail screen), counts 90% as watched, offers the next episode at the end, and reports real progress to Trakt.
 
 Keys: Space or Enter pause, Left and Right 10 s, Page Up and Down 30 s, Up and Down volume, Home from the start,
-M mute, F full screen, O open in your own player, Esc back. Controller: A pause, B back, bumpers 30 s.
+S subtitles, A soundtrack, M mute, F full screen, O open in your own player, Esc back. Controller: A pause,
+B back, bumpers 30 s.
 
-What WebView2 can't play: Dolby (AC3, E-AC3) and DTS soundtracks play silently, so the player offers to open
-those files in your own player. Subtitles inside MKV files aren't shown. Turn the player off in the Booth to
-send everything to your own player.
+How it's layered: mpv plays in a borderless window kept exactly behind the Projector window, which turns
+see-through while a film plays, so the controls float over the picture. (A video window inside the Projector
+window can't work: Windows treats the page's host window as solid and hides what's under it.)
+
+Without the DLL the player falls back to WebView2, which plays MP4, MKV, WebM and MOV but plays Dolby and DTS
+soundtracks silently (it offers to open those in your own player) and can't show subtitles inside MKV files.
+Turn the player off in the Booth to send everything to your own player.
 
 ## Trakt
 
@@ -54,12 +59,17 @@ cargo build --release
 The exe lands in `src-tauri/target/release/projector.exe`. The `custom-protocol` feature (on by default in
 Cargo.toml) embeds `ui/` into the exe, so the Tauri CLI isn't needed.
 
+For the built-in player, put `libmpv-2.dll` next to the exe (and keep a copy in `vendor/`, which git ignores).
+It comes from the `mpv-dev-x86_64-*.7z` archive in the releases of
+[shinchiro/mpv-winbuild-cmake](https://github.com/shinchiro/mpv-winbuild-cmake/releases), the Windows builds
+mpv.io links to; Windows' own `tar -xf` unpacks it. mpv is GPL-licensed, which matters if you ever share the app.
+
 If the project sits in a very long folder path, MSVC fails with `LNK1104`. Set a short
 `CARGO_TARGET_DIR` (for example `C:\b\projector`) or move the project.
 
 Test runs: `PROJECTOR_DATA=<folder>` keeps settings and the library in that folder instead of yours, and
 `PROJECTOR_QUERY=play=0&diag=1` plays the first title on start and writes what the player saw to
-`<folder>/diag.txt`.
+`<folder>/diag.txt` (`diag=end` plays straight through instead of seeking and pausing).
 
 `ui/` also runs in a browser (`python -m http.server` in `ui/`) on a built-in demo library, for design work.
 URL options: `?room=movies|tv|moods|eras|continue|surprise|booth|detail`, `&item=<index>`, `&chip=<n>`, `&play=<index>`.
@@ -68,6 +78,7 @@ URL options: `?room=movies|tv|moods|eras|continue|surprise|booth|detail`, `&item
 
 - `src-tauri/src/library.rs`: folder scan, name parsing, NFO and artwork, tests (`cargo test`)
 - `src-tauri/src/tmdb.rs`: details and artwork from TMDB, saved for offline use
+- `src-tauri/src/mpv.rs`: libmpv, loaded at run time, and the video window behind the app
 - `src-tauri/src/trakt.rs`: Trakt sign-in, sync, ratings and "watching now" (`cargo test` covers the merge)
 - `src-tauri/src/main.rs`: settings, library file, play and the "player closed" event
 - `ui/js/app.js`: rooms, lobby dial, input (keys, mouse, gamepad)
