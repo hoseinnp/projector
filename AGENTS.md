@@ -41,3 +41,11 @@ API keys (TMDB, Trakt), tokens, personal email addresses, and machine-specific p
 The app must feel like a cinema, not a web page: no scrolling pages and no website-style navigation. Rooms change
 with a cinematic cut. New screens follow the look of the existing rooms in `projector-app/ui/`, not generic UI
 defaults.
+
+- Carry mood through light, color grade, type, motion and sound. Props, stickers, particle gimmicks and flat generated
+  art look cheap.
+- Transitions are showcase-grade: shader cuts, shared-element morphs, choreographed type. Check them in captures
+  before showing them.
+- Settled picks: Gate logo, Light field lobby, Era-true badges. The release year picks the media era and its load
+  sequence (`projector-app/ui/js/scenes.js`). Covers should look like the real release.
+- Improve the existing app; don't restart it.
