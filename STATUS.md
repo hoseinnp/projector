@@ -44,12 +44,15 @@ live Trakt account, flicker when switching between apps.
 
 None of these is started.
 
-1. **Fix-match screen.** Correct a title that was matched to the wrong film: search TMDB by hand and pick.
+1. **Lens room cut + doorway-strip lobby.** Replace the circle-wipe room cut with a full-screen lens layer
+   (push, blur, soft black mid-beat; lighter on back). Replace the lobby dial with a horizontal doorway strip.
+   Spec: `docs/superpowers/specs/2026-12-06-lens-cut-doorway-lobby-design.md`. Look + build for this pass.
+2. **Fix-match screen.** Correct a title that was matched to the wrong film: search TMDB by hand and pick.
    Build: hoseinnp. Look: idinkhosravian.
-2. **Installer.** Package `Projector.exe` together with `libmpv-2.dll`. Build: hoseinnp.
-3. **Audio and subtitle menu** in the player, replacing the S/A cycling with a proper list. Build: hoseinnp.
+3. **Installer.** Package `Projector.exe` together with `libmpv-2.dll`. Build: hoseinnp.
+4. **Audio and subtitle menu** in the player, replacing the S/A cycling with a proper list. Build: hoseinnp.
    Look: idinkhosravian.
-4. **Real era covers** for the load sequence. idinkhosravian picks the style and the image source; hoseinnp wires
+5. **Real era covers** for the load sequence. idinkhosravian picks the style and the image source; hoseinnp wires
    them in.
 
 Later, from the original plan:
