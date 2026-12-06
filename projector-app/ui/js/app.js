@@ -43,7 +43,36 @@ let cur = null, busy = false;
 function room(id, def) { def.id = id; def.el = frag(`<section class="room ${id}"></section>`); $('#stage').append(def.el); rooms[id] = def; def.build?.(); return def; }
 const dirtyAll = () => Object.values(rooms).forEach(r => r.dirty = true);
 
-async function go(id, arg, { back = false, origin = null } = {}) {
+// one camera move over the whole frame: push in, focus falls off, a soft black beat, then the next room clears
+const LENS = { forward: { dur: 920, scale: 1.045, blur: 14 }, back: { dur: 460, scale: 1.02, blur: 7 } };
+async function lensCut(prev, next, back) {
+  const spec = back ? LENS.back : LENS.forward;
+  const lens = $('#lens'), stage = $('#stage');
+  const ease = 'cubic-bezier(.65, 0, .35, 1)';
+  const half = Math.round(spec.dur * 0.46);
+  lens.style.display = 'block';
+  try {
+    await Promise.all([
+      stage.animate([{ transform: 'none', filter: 'blur(0px)' }, { transform: `scale(${spec.scale})`, filter: `blur(${spec.blur}px)` }], { duration: half, easing: ease, fill: 'forwards' }).finished,
+      lens.animate([{ opacity: 0 }, { opacity: 1 }], { duration: half, easing: ease, fill: 'forwards' }).finished,
+    ]);
+    prev.el.classList.remove('on');
+    next.el.classList.add('on');
+    await Promise.all([
+      stage.animate([{ transform: `scale(${spec.scale})`, filter: `blur(${spec.blur}px)` }, { transform: 'none', filter: 'blur(0px)' }], { duration: spec.dur - half, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' }).finished,
+      lens.animate([{ opacity: 1 }, { opacity: 0 }], { duration: spec.dur - half, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' }).finished,
+    ]);
+  } finally {
+    stage.getAnimations().forEach(a => a.cancel());
+    lens.getAnimations().forEach(a => a.cancel());
+    stage.style.transform = '';
+    stage.style.filter = '';
+    lens.style.opacity = '0';
+    lens.style.display = 'none';
+  }
+}
+
+async function go(id, arg, { back = false } = {}) {
   if (busy) return;
   const next = rooms[id], prev = cur;
   if (prev && !back) hist.push({ id: prev.id, arg: prev.arg, focus: document.activeElement });
@@ -51,20 +80,25 @@ async function go(id, arg, { back = false, origin = null } = {}) {
   next.arg = arg;
   next.enter?.(arg, back);
   crumb(next.name);
-  next.el.classList.add('on');
   cur = next;
-  if (prev && prev !== next) {
+  if (!prev || prev === next) next.el.classList.add('on');
+  else {
     busy = true;
-    SFX.cut();
-    prev.el.style.zIndex = 1; next.el.style.zIndex = 2;
-    if (motion()) {
-      const o = origin || { x: innerWidth / 2, y: innerHeight / 2 };
-      prev.el.animate([{ transform: 'none', filter: 'brightness(1) blur(0)' }, { transform: 'scale(1.06)', filter: 'brightness(0) blur(8px)' }], { duration: 560, easing: 'cubic-bezier(.65,0,.35,1)' });
-      await next.el.animate([{ clipPath: `circle(0% at ${o.x}px ${o.y}px)`, transform: 'scale(1.08)' }, { clipPath: `circle(150% at ${o.x}px ${o.y}px)`, transform: 'none' }], { duration: 860, easing: 'cubic-bezier(.7,0,.2,1)' }).finished;
-    } else await next.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 }).finished;
-    if (cur !== prev) prev.el.classList.remove('on');
-    prev.el.style.zIndex = next.el.style.zIndex = '';
-    busy = false;
+    try {
+      if (motion()) {
+        (back ? SFX.cutBack() : SFX.cut());
+        await lensCut(prev, next, back);
+      } else {
+        prev.el.style.zIndex = 1; next.el.style.zIndex = 2;
+        next.el.classList.add('on');
+        await next.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 }).finished;
+      }
+    } finally {
+      // even if an animation threw: one room up, the lens down
+      Object.values(rooms).forEach(r => r.el.classList.toggle('on', r === cur));
+      prev.el.style.zIndex = next.el.style.zIndex = '';
+      busy = false;
+    }
   }
   next.shown?.(back);
 }
@@ -77,7 +111,6 @@ function back() {
   SFX.back();
   go(h.id, h.arg, { back: true }).then(() => { if (h.focus?.isConnected && cur.el.contains(h.focus)) h.focus.focus({ preventScroll: true }); });
 }
-const centre = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 
 // ---------- input: keys, gamepad, mouse ----------
 let kbd = false;
@@ -222,7 +255,7 @@ async function playItem(it, ep) {
   dirtyAll();
 }
 
-// ---------- lobby: the projector dial ----------
+// ---------- lobby: a dark corridor of doorways ----------
 const STOPS = [
   ['movies', 'Movies', () => `${films().length} films`, 'Every film on your drives'],
   ['tv', 'TV', () => `${shows().length} series`, 'Series, seasons and what comes next'],
@@ -242,23 +275,14 @@ function hue(hex, deg) {
   return [R, G, B].map(v => Math.round(clamp(v + m, 0, 1) * 255));
 }
 room('lobby', {
-  name: '', i: 0, rot: 0, feat: null,
+  name: '', i: 0, feat: null,
   build() {
-    const N = STOPS.length, ticks = [];
-    for (let j = 0; j < N * 8; j++) { const a = (j * 360 / (N * 8) - 90) * Math.PI / 180, major = j % 8 === 0, r1 = major ? 268 : 280; ticks.push(`<line x1="${320 + Math.cos(a) * r1}" y1="${320 + Math.sin(a) * r1}" x2="${320 + Math.cos(a) * 292}" y2="${320 + Math.sin(a) * 292}" stroke="#f3efe6" stroke-opacity="${major ? .8 : .28}" stroke-width="${major ? 2.4 : 1.2}"/>`); }
     this.el.innerHTML = `<img class="fan" alt=""><img class="fan" alt=""><canvas class="lf"></canvas><div class="vig"></div>
-      <div class="dial"><svg viewBox="0 0 640 640"><defs><filter id="ng" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
-        <radialGradient id="face"><stop offset=".55" stop-color="#0b0a0e" stop-opacity=".0"/><stop offset="1" stop-color="#0b0a0e" stop-opacity=".55"/></radialGradient></defs>
-        <circle cx="320" cy="320" r="300" fill="url(#face)" stroke="#f3efe6" stroke-opacity=".16"/><circle cx="320" cy="320" r="256" fill="none" stroke="#f3efe6" stroke-opacity=".1"/>
-        <g class="ticks">${ticks.join('')}</g>
-        <g class="needle"><path d="M320 320 L320 58" stroke="#ffb547" stroke-width="10" stroke-linecap="round" opacity=".5" filter="url(#ng)"/><path d="M320 320 L320 58" stroke="#ffb547" stroke-width="3.2" stroke-linecap="round"/><circle cx="320" cy="52" r="7" fill="#ffd38a"/>
-          <path d="M ${320 + Math.sin(-.16) * 300} ${320 - Math.cos(-.16) * 300} A 300 300 0 0 1 ${320 + Math.sin(.16) * 300} ${320 - Math.cos(.16) * 300}" fill="none" stroke="#ffb547" stroke-width="4" filter="url(#ng)"/></g>
-      </svg><div class="hub">${GATE}</div>
-      ${STOPS.map(([id, n], j) => { const a = (j * 360 / N - 90) * Math.PI / 180; return `<button class="stop" data-j="${j}" style="left:${18 + Math.cos(a) * 22.4}rem;top:${18 + Math.sin(a) * 19.8}rem">${n}</button>`; }).join('')}</div>
+      <div class="gate-mark">${GATE}</div>
+      <div class="doors">${STOPS.map(([, n], j) => `<button class="door" data-j="${j}" type="button"><span class="glow"></span><span class="name">${n}</span></button>`).join('')}</div>
       <div class="label"><h2></h2><p></p></div><div class="showing"></div>
-      ${hints([['◀ ▶', 'Turn'], ['Enter', 'Go'], ['F11', 'Full screen']])}`;
-    this.needle = $('.needle', this.el);
-    $$('.stop', this.el).forEach(b => {
+      ${hints([['◀ ▶', 'Choose'], ['Enter', 'Go'], ['F11', 'Full screen']])}`;
+    $$('.door', this.el).forEach(b => {
       b.onmouseenter = () => { if (!kbd) this.set(+b.dataset.j); };
       b.onclick = () => { this.set(+b.dataset.j, true); this.enterStop(); };
     });
@@ -269,16 +293,15 @@ room('lobby', {
   set(j, quiet) {
     j = (j + STOPS.length) % STOPS.length;
     if (j !== this.i && !quiet) SFX.detent();
-    let delta = (j - this.i) * 360 / STOPS.length; delta = ((delta + 540) % 360) - 180;
-    this.rot += delta; this.i = j;
-    this.needle.style.transform = `rotate(${this.rot}deg)`;
-    $$('.stop', this.el).forEach((b, k) => b.classList.toggle('on', k === j));
+    this.i = j;
+    // focus walks with the light, so the focus ring never sits on a dark door
+    $$('.door', this.el).forEach((b, k) => { b.classList.toggle('on', k === j); if (k === j && cur === this) b.focus({ preventScroll: true }); });
     const [, n, count, line] = STOPS[j];
     $('.label h2', this.el).textContent = n;
     $('.label p', this.el).innerHTML = `${esc(line)}<b>${esc(count())}</b>`;
     reveal($('.label', this.el), '.3rem');
   },
-  enterStop() { SFX.select(); go(STOPS[this.i][0], null, { origin: centre($('.hub', this.el)) }); },
+  enterStop() { SFX.select(); go(STOPS[this.i][0]); },
   key(k) {
     if (k === 'left' || k === 'up') { this.set(this.i - 1); return true; }
     if (k === 'right' || k === 'down') { this.set(this.i + 1); return true; }
@@ -317,11 +340,11 @@ room('lobby', {
   enter() { if (!L.items.length) this.i = STOPS.length - 1; this.set(this.i, true); this.feature(); clearInterval(this.ft); this.ft = setInterval(() => this.feature(), 16000); },
   shown(back) {
     if (!this.raf) this.raf = requestAnimationFrame(t => this.draw(t));
-    $('.hub', this.el).focus?.();
+    $('.door.on', this.el)?.focus({ preventScroll: true });
     if (!back && motion()) {
       SFX.open();
-      $('.dial svg', this.el).animate([{ opacity: 0, transform: 'scale(.92) rotate(-8deg)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 1200, easing: 'cubic-bezier(.16,1,.3,1)' });
-      $$('.stop', this.el).forEach((b, k) => b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: 300 + k * 70, fill: 'backwards' }));
+      // only the first arrival settles the doors in: after a cut (Y from a room) they are already on screen
+      if (!hist.length) $('.doors', this.el).animate([{ opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)' }], { duration: 700, easing: 'cubic-bezier(.16, 1, .3, 1)' });
     }
   },
   leave() { clearInterval(this.ft); },
@@ -339,7 +362,7 @@ function browse(id, name, base, chips, opts = {}) {
       this.track = $('.track', this.el); this.chipsEl = $('.chips', this.el); this.info = $('.info', this.el);
       this.track.addEventListener('focusin', e => { const c = e.target.closest('.card'); if (c) this.setI(+c.dataset.i, kbd || this.edge(c)); });
       this.track.addEventListener('mouseover', e => { const c = e.target.closest('.card'); if (c && !kbd && document.activeElement !== c) c.focus({ preventScroll: true }); });
-      this.track.addEventListener('click', e => { const c = e.target.closest('.card'); if (c) this.open(+c.dataset.i, c); });
+      this.track.addEventListener('click', e => { const c = e.target.closest('.card'); if (c) this.open(+c.dataset.i); });
       this.chipsEl.addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) this.setChip(+c.dataset.c); });
       if (opts.world) addEventListener('resize', () => this.fit());
     },
@@ -396,7 +419,7 @@ function browse(id, name, base, chips, opts = {}) {
       if (focusChip) $(`.chip[data-c="${j}"]`, this.chipsEl).focus({ preventScroll: true });
       if (motion()) this.track.animate([{ opacity: 0, translate: '3rem 0' }, { opacity: 1, translate: '0 0' }], { duration: 500, easing: 'cubic-bezier(.16,1,.3,1)' });
     },
-    open(i, card) { const it = this.list[i]; if (!it) return; SFX.select(); go('detail', it, { origin: centre(card || this.cards[i]) }); },
+    open(i) { const it = this.list[i]; if (!it) return; SFX.select(); go('detail', it); },
     key(k) {
       const a = document.activeElement, onCard = a?.classList.contains('card'), onChip = a?.classList.contains('chip');
       if (onCard) {
@@ -556,7 +579,7 @@ room('surprise', {
     col.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.a === 'play') playItem(this.pick);
-      else if (b.dataset.a === 'details') go('detail', this.pick, { origin: centre(b) });
+      else if (b.dataset.a === 'details') go('detail', this.pick);
       else if (b.dataset.a === 'spin') this.spin().then(() => $('[data-a="spin"]', this.el)?.focus({ preventScroll: true }));
       else if (b.dataset.c) { this.chip = +b.dataset.c; this.spin().then(() => $(`[data-c="${this.chip}"]`, this.el)?.focus({ preventScroll: true })); }
     };
@@ -569,7 +592,7 @@ room('surprise', {
 // ---------- booth ----------
 const SWITCHES = [
   ['laserdisc', 'LaserDisc era', 'Films from 1980 to 1990 load as LaserDiscs instead of VHS.'],
-  ['sound', 'Sound', 'Dial clicks, machine sounds and room cuts.'],
+  ['sound', 'Sound', 'Clicks, machine sounds and room cuts.'],
   ['motion', 'Motion', 'Cinematic cuts and the load sequence. Off means quick fades and straight to play.'],
   ['inAppPlayer', 'Built-in player', 'Plays your films inside Projector and remembers where you stopped. Off opens everything in your own player.'],
 ];

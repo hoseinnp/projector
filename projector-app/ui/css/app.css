@@ -49,6 +49,8 @@ body.web #bar .wb { display: none; }
 
 /* ---------- rooms ---------- */
 #stage { position: fixed; inset: 0; }
+/* the cut between rooms: above the stage, below the load sequence, title bar, prompts and grain */
+#lens { position: fixed; inset: 0; z-index: 50; display: none; pointer-events: none; background: #000; opacity: 0; }
 .room { position: absolute; inset: 0; display: none; overflow: hidden; background: var(--room); }
 .room.on { display: block; }
 .bg, .bg > * { position: absolute; inset: 0; }
@@ -124,16 +126,17 @@ body.web #bar .wb { display: none; }
 .lobby canvas.lf { position: absolute; inset: 0; width: 100%; height: 100%; }
 .lobby .fan { position: absolute; inset: -8%; width: 116%; height: 116%; object-fit: cover; filter: blur(3.4rem) saturate(1.5) brightness(.75); opacity: 0; transition: opacity 1.8s var(--io); }
 .lobby .fan.on { opacity: .55; }
-.dial { position: absolute; left: 50%; top: 44%; width: 36rem; height: 36rem; margin: -18rem 0 0 -18rem; }
-.dial > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.dial .needle { transform-origin: 320px 320px; transition: transform .75s var(--spring); }
-.dial .hub { position: absolute; left: 50%; top: 50%; width: 8rem; height: 8rem; margin: -4rem 0 0 -4rem; border-radius: 50%; display: grid; place-items: center;
-  background: radial-gradient(circle at 40% 35%, #26242c, #0d0c10 70%); box-shadow: 0 0 0 1px rgba(243, 239, 230, .2), 0 1.4rem 3rem rgba(0, 0, 0, .7), inset 0 .1rem .2rem rgba(255, 255, 255, .08); color: var(--paper); }
-.dial .hub svg { width: 3.6rem; height: 4rem; filter: drop-shadow(0 0 1rem rgba(255, 181, 71, .35)); }
-.stop { position: absolute; transform: translate(-50%, -50%); padding: .7rem 1.1rem; border-radius: 2rem; font: 500 .9rem/1 var(--disp); letter-spacing: .2em; text-transform: uppercase; color: var(--faint); white-space: nowrap; transition: color .3s, text-shadow .3s; }
-.stop:hover { color: var(--dim); }
-.stop.on { color: var(--paper); text-shadow: 0 0 1.4rem rgba(255, 181, 71, .65); }
-.lobby .label { position: absolute; left: 0; right: 0; top: calc(44% + 20.2rem); text-align: center; }
+.lobby .gate-mark { position: absolute; left: 50%; top: 7.5%; width: 3.4rem; transform: translateX(-50%); color: var(--paper); opacity: .88; pointer-events: none; z-index: 2; }
+.lobby .gate-mark svg { width: 100%; height: auto; display: block; }
+/* a dark row of doorways: only the chosen one carries light */
+.lobby .doors { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; align-items: flex-end; gap: 1.15rem; z-index: 2; }
+.lobby .door { position: relative; width: 9.6rem; height: 15.2rem; flex: none; border-radius: 4.8rem 4.8rem .15rem .15rem; background: #07060a; color: var(--faint); box-shadow: inset 0 0 0 1px rgba(243, 239, 230, .14); transform: scale(.94); filter: brightness(.5); transition: transform .45s var(--out), filter .35s, color .3s, box-shadow .35s; }
+.lobby .door .glow { position: absolute; inset: 1.15rem 1.35rem 2.6rem; border-radius: 3rem 3rem .1rem .1rem; background: transparent; opacity: .35; }
+.lobby .door .name { position: absolute; left: .35rem; right: .35rem; bottom: .7rem; text-align: center; font: 500 .68rem/1.15 var(--disp); letter-spacing: .12em; text-transform: uppercase; }
+.lobby .door.on { transform: scale(1.05); filter: none; color: var(--paper); box-shadow: inset 0 0 0 1px rgba(255, 181, 71, .5), 0 0 2.2rem rgba(255, 181, 71, .16); }
+.lobby .door.on .glow { opacity: 1; background: radial-gradient(80% 85% at 50% 100%, rgba(255, 181, 71, .62), rgba(255, 120, 40, .08) 58%, transparent 76%); }
+.lobby .door:focus-visible, .lobby .door.kf { box-shadow: inset 0 0 0 1px rgba(255, 181, 71, .7), 0 0 0 .14rem rgba(255, 181, 71, .35); }
+.lobby .label { position: absolute; left: 0; right: 0; top: 73%; text-align: center; z-index: 2; }
 .lobby .label h2 { font: 300 3rem/1 var(--disp); letter-spacing: .3em; text-transform: uppercase; margin-right: -.3em; }
 .lobby .label p { margin-top: 1rem; color: var(--dim); font-size: 1.1rem; }
 .lobby .label p b { color: var(--amber); font: 500 .85rem/1 var(--mono); letter-spacing: .08em; margin-left: .8rem; }
