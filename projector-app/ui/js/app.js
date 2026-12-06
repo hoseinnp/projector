@@ -592,7 +592,7 @@ room('surprise', {
 // ---------- booth ----------
 const SWITCHES = [
   ['laserdisc', 'LaserDisc era', 'Films from 1980 to 1990 load as LaserDiscs instead of VHS.'],
-  ['sound', 'Sound', 'Dial clicks, machine sounds and room cuts.'],
+  ['sound', 'Sound', 'Clicks, machine sounds and room cuts.'],
   ['motion', 'Motion', 'Cinematic cuts and the load sequence. Off means quick fades and straight to play.'],
   ['inAppPlayer', 'Built-in player', 'Plays your films inside Projector and remembers where you stopped. Off opens everything in your own player.'],
 ];
