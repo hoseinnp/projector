@@ -46,7 +46,8 @@ None of these is started.
 
 1. **Lens room cut + doorway-strip lobby.** Replace the circle-wipe room cut with a full-screen lens layer
    (push, blur, soft black mid-beat; lighter on back). Replace the lobby dial with a horizontal doorway strip.
-   Spec: `docs/superpowers/specs/2026-12-06-lens-cut-doorway-lobby-design.md`. Look + build for this pass.
+   Spec: `docs/superpowers/specs/2026-12-06-lens-cut-doorway-lobby-design.md`.
+   Build handoff: `docs/superpowers/plans/2026-12-06-lens-cut-doorway-lobby.md`. Look + build for this pass.
 2. **Fix-match screen.** Correct a title that was matched to the wrong film: search TMDB by hand and pick.
    Build: hoseinnp. Look: idinkhosravian.
 3. **Installer.** Package `Projector.exe` together with `libmpv-2.dll`. Build: hoseinnp.
