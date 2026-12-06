@@ -5,9 +5,13 @@ finished or a new one comes up.
 
 ## Done
 
-- **App shell.** Lobby dial, full-screen rooms (Movies, TV, Moods, Eras and years, Continue, Surprise me, Booth),
+- **App shell.** Lobby doorways, full-screen rooms (Movies, TV, Moods, Eras and years, Continue, Surprise me, Booth),
   film detail screen, era load sequence (reel, VHS, LaserDisc, DVD, Blu-ray, 4K), UI sounds. Works with mouse,
   keyboard and Xbox controller.
+- **Lens room cut + doorway-strip lobby.** Rooms change with one camera move: the whole frame pushes in, blurs and
+  dips through a soft black beat, then the next room clears as the light returns (0.92 s). Going back is the same
+  move in 0.46 s, lighter. With Motion off it is a 180 ms fade. The lobby dial is now a dark row of seven arched
+  doorways; the chosen one is lit warm and sits forward.
 - **Library.** Kodi-style folders on several drives, NFO files and local artwork, messy file names cleaned up.
 - **Metadata.** TMDB with the user's own key, cached locally so it shows offline.
 - **Trakt.** Device-code sign-in with your own Trakt API app; watched marks both ways, watchlist shelf, ratings on
@@ -29,10 +33,19 @@ Tested on a throwaway test library:
 - end of file marks the title as watched;
 - the fallback when the DLL is missing.
 
+The lens cut and the doorway lobby, in a browser (Edge, the engine WebView2 uses) on the built-in demo library:
+
+- motion on, frame by frame from lobby to Movies and back: the rooms swap at the black beat, only one room is ever
+  up, and the black layer is gone when the cut ends; Detail, Surprise me and Booth use the same cut;
+- motion off: a 180 ms fade, and the black layer never shows;
+- Enter or Esc pressed again during a cut: one cut only;
+- keyboard, mouse (hover and click) and the wheel on the doorways; a simulated controller (D-pad, A, B, Y).
+
 ### Not tested yet
 
 A real large library, the Xbox controller inside the player, multiple monitors, resizing the window by hand, a
-live Trakt account, flicker when switching between apps.
+live Trakt account, flicker when switching between apps. For the lens cut and the doorway lobby: a real Xbox
+controller (only a simulated one) and the built app (only a browser).
 
 ## Roles
 

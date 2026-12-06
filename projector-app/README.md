@@ -81,7 +81,7 @@ URL options: `?room=movies|tv|moods|eras|continue|surprise|booth|detail`, `&item
 - `src-tauri/src/mpv.rs`: libmpv, loaded at run time, and the video window behind the app
 - `src-tauri/src/trakt.rs`: Trakt sign-in, sync, ratings and "watching now" (`cargo test` covers the merge)
 - `src-tauri/src/main.rs`: settings, library file, play and the "player closed" event
-- `ui/js/app.js`: rooms, lobby dial, input (keys, mouse, gamepad)
+- `ui/js/app.js`: rooms and the lens cut between them, lobby doorways, input (keys, mouse, gamepad)
 - `ui/js/load.js`: the era load sequence
 - `ui/js/scenes.js`: era rooms, era-true badges, Gate logo
 - `ui/js/sound.js`: synthesized sounds
