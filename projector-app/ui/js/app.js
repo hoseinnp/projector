@@ -337,9 +337,9 @@ room('lobby', {
     cx.globalCompositeOperation = 'source-over';
     this.raf = requestAnimationFrame(tt => this.draw(tt));
   },
-  enter() { if (!L.items.length) this.i = STOPS.length - 1; this.set(this.i, true); this.feature(); clearInterval(this.ft); this.ft = setInterval(() => this.feature(), 16000); },
+  // the light field starts before the cut reveals the lobby, so it never opens on a stale frame
+  enter() { if (!this.raf) this.raf = requestAnimationFrame(t => this.draw(t)); if (!L.items.length) this.i = STOPS.length - 1; this.set(this.i, true); this.feature(); clearInterval(this.ft); this.ft = setInterval(() => this.feature(), 16000); },
   shown(back) {
-    if (!this.raf) this.raf = requestAnimationFrame(t => this.draw(t));
     $('.door.on', this.el)?.focus({ preventScroll: true });
     if (!back && motion()) {
       SFX.open();

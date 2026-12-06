@@ -11,7 +11,8 @@ finished or a new one comes up.
 - **Lens room cut + doorway-strip lobby.** Rooms change with one camera move: the whole frame pushes in, blurs and
   dips through a soft black beat, then the next room clears as the light returns (0.92 s). Going back is the same
   move in 0.46 s, lighter. With Motion off it is a 180 ms fade. The lobby dial is now a dark row of seven arched
-  doorways; the chosen one is lit warm and sits forward.
+  doorways; the chosen one is lit warm and sits forward. The lobby's light field starts drawing before the cut
+  reveals it, so it no longer jumps when a cut back ends (checked frame by frame in the browser).
 - **Library.** Kodi-style folders on several drives, NFO files and local artwork, messy file names cleaned up.
 - **Metadata.** TMDB with the user's own key, cached locally so it shows offline.
 - **Trakt.** Device-code sign-in with your own Trakt API app; watched marks both ways, watchlist shelf, ratings on
