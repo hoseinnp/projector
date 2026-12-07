@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280" preserveAspectRatio="none">
+  <!-- keep case: black plastic rim, the clear sleeve over the printed insert (its lip on the left), gloss -->
+  <defs>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+    <linearGradient id="glare" x1="0" y1="0" x2="1" y2="1"><stop offset=".18" stop-color="#fff" stop-opacity="0"/><stop offset=".26" stop-color="#fff" stop-opacity=".2"/><stop offset=".32" stop-color="#fff" stop-opacity=".05"/><stop offset=".62" stop-color="#fff" stop-opacity="0"/><stop offset=".7" stop-color="#fff" stop-opacity=".08"/><stop offset=".74" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  </defs>
+  <path fill="#0b0b0d" fill-rule="evenodd" d="M5 0H195A5 5 0 0 1 200 5V275A5 5 0 0 1 195 280H5A5 5 0 0 1 0 275V5A5 5 0 0 1 5 0ZM9 6V274H194V6Z"/>
+  <rect x="0.5" y="0.5" width="199" height="279" rx="5" fill="none" stroke="url(#rim)"/>
+  <rect x="9" y="6" width="185" height="268" fill="url(#glare)"/>
+  <line x1="10" y1="6" x2="10" y2="274" stroke="#fff" stroke-opacity=".35"/>
+  <line x1="12" y1="6" x2="12" y2="274" stroke="#000" stroke-opacity=".35"/>
+</svg>
