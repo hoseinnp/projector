@@ -48,10 +48,11 @@ finished or a new one comes up.
   one. Watched episodes are clear. The end card's next episode keeps its title back too. TMDB's season lists
   (every season, specials only if some are on disk; refreshed weekly by Fetch details) give the empty seats,
   dim rows that can't be focused or played: an episode that has aired but isn't on disk reads **Not in your
-  library**, one with a later air date reads **Coming** with the date. One with no date reads **Coming** (**date
-  not announced**) only while the series has aired within the last year; for a series that ended long ago it
-  reads **Not in your library**. Today's date decides which, each time the library is shown. A file that turns up drops its row
-  on the next scan. Without TMDB only the files show; blur still follows watched state. Films are unchanged.
+  library**, one with a later air date reads **Coming** with the date. One with no date reads **Not in your library**
+  (TMDB leaves dates off old episodes), unless it comes after every dated episode of a series that aired within
+  the last year: then it reads **Coming, date not announced**. (PR #26 called every undated episode Coming.)
+  Today's date decides which, each time the library is shown. A file that turns up drops its row on the next
+  scan. Without TMDB only the files show; blur still follows watched state. Films are unchanged.
   The Booth's columns were rebalanced to fit the fifth switch.
 - **Search.** `/` from any room (not the player or the load sequence), or Search in the theater directory,
   lens-cuts to a search room: one field, up to 12 library titles with poster, year, kind and plot, and the
@@ -210,7 +211,10 @@ In the packed app on a throwaway `PROJECTOR_DATA`, against real services (14 che
 - **Directory over the player:** controller Y and Start during playback leave the player up and the directory
   shut.
 - **Air dates:** an episode with no air date in a series whose last episode aired more than a year ago was
-  shown as upcoming; it now reads Not in your library. Fixed, and covered by `cargo test`.
+  shown as upcoming; it now reads Not in your library. Fixed, and covered by `cargo test`. Tightened after: an
+  undated episode before the latest dated one (an old season, a special) of a running show is not on disk
+  either. `cargo test` covers a dated future and past episode, an undated old-season episode and special of a
+  running show, an undated episode after a future-dated sibling, an ended series, and no dates at all.
 
 ### Not tested yet
 
