@@ -2,6 +2,7 @@
 
 mod ask;
 mod library;
+mod fanart;
 mod mpv;
 mod omdb;
 mod tmdb;
@@ -21,6 +22,8 @@ pub struct Settings {
     pub roots: Vec<String>,
     pub tmdb_key: String,
     pub omdb_key: String,
+    /// Fanart.tv personal key, for clear logos and clear art
+    pub fanart_key: String,
     /// plain-words search: the user's own key for an OpenAI-compatible chat endpoint
     pub ai_key: String,
     pub ai_url: String,
@@ -36,7 +39,7 @@ pub struct Settings {
 }
 impl Default for Settings {
     fn default() -> Self {
-        Settings { roots: vec![], tmdb_key: String::new(), omdb_key: String::new(), ai_key: String::new(), ai_url: AI_URL.into(), ai_model: AI_MODEL.into(), laserdisc: true, sound: true, motion: true, trakt_id: String::new(), trakt_secret: String::new(), in_app_player: true, spoiler_blur: true }
+        Settings { roots: vec![], tmdb_key: String::new(), omdb_key: String::new(), fanart_key: String::new(), ai_key: String::new(), ai_url: AI_URL.into(), ai_model: AI_MODEL.into(), laserdisc: true, sound: true, motion: true, trakt_id: String::new(), trakt_secret: String::new(), in_app_player: true, spoiler_blur: true }
     }
 }
 
@@ -296,18 +299,34 @@ fn reveal(path: String) -> Result<(), String> {
 
 #[tauri::command]
 async fn fetch_metadata(app: AppHandle) -> Result<(), String> {
-    let (tmdb, omdb) = {
+    let (tmdb, omdb, fan) = {
         let st = app.state::<AppState>();
         let d = st.0.lock().unwrap();
-        (!d.settings.tmdb_key.trim().is_empty(), !d.settings.omdb_key.trim().is_empty())
+        let s = &d.settings;
+        (!s.tmdb_key.trim().is_empty(), !s.omdb_key.trim().is_empty(), !s.fanart_key.trim().is_empty())
     };
-    if !tmdb && !omdb {
-        return Err("Add a TMDB or OMDb key in the Booth first.".into());
+    if !tmdb && !omdb && !fan {
+        return Err("Add a TMDB, OMDb or Fanart.tv key in the Booth first.".into());
     }
+    // each service runs even if one before it stopped; the first problem is the one reported
+    let mut first = Ok(());
     if tmdb {
-        tmdb::enrich(app.clone()).await?;
+        first = tmdb::enrich(app.clone()).await;
     }
-    omdb::rate(app, None).await
+    let o = omdb::rate(app.clone(), None).await;
+    let f = fanart::fetch(app, None).await;
+    first.and(o).and(f)
+}
+
+#[tauri::command]
+async fn cover_search(app: AppHandle, id: String, query: String) -> Result<Vec<serde_json::Value>, String> {
+    tmdb::covers(app, id, query).await
+}
+
+#[tauri::command]
+async fn cover_apply(app: AppHandle, id: String, path: String) -> Result<Snapshot, String> {
+    tmdb::set_cover(app.clone(), id, path).await?;
+    Ok(snapshot(&app.state::<AppState>().0.lock().unwrap()))
 }
 
 #[tauri::command]
@@ -324,7 +343,8 @@ async fn tmdb_search(app: AppHandle, query: String, kind: String) -> Result<Vec<
 async fn tmdb_fix(app: AppHandle, id: String, tmdb_id: String) -> Result<Snapshot, String> {
     tmdb::fix(app.clone(), id.clone(), tmdb_id).await?;
     // the new match's scores; if OMDb can't be reached they come with the next fetch
-    let _ = omdb::rate(app.clone(), Some(id)).await;
+    let _ = omdb::rate(app.clone(), Some(id.clone())).await;
+    let _ = fanart::fetch(app.clone(), Some(id)).await;
     Ok(snapshot(&app.state::<AppState>().0.lock().unwrap()))
 }
 
@@ -372,7 +392,7 @@ fn main() {
             app.manage(AppState(Mutex::new(d)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_state, set_settings, pick_folder, scan_library, set_watch_state, play, open_in_app, set_progress, player_scrobble, subtitles, diag, start_query, mpv_available, mpv_open, mpv_command, mpv_set, mpv_get, mpv_close, reveal, fetch_metadata, tmdb_search, tmdb_fix, ask_library, trakt_connect, trakt_disconnect, trakt_sync, trakt_rate])
+        .invoke_handler(tauri::generate_handler![get_state, set_settings, pick_folder, scan_library, set_watch_state, play, open_in_app, set_progress, player_scrobble, subtitles, diag, start_query, mpv_available, mpv_open, mpv_command, mpv_set, mpv_get, mpv_close, reveal, fetch_metadata, tmdb_search, tmdb_fix, ask_library, cover_search, cover_apply, trakt_connect, trakt_disconnect, trakt_sync, trakt_rate])
         .run(tauri::generate_context!())
         .expect("error while running Projector");
 }

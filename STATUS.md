@@ -27,6 +27,16 @@ finished or a new one comes up.
   that can be replaced file for file (its README says how). **Default art, pending idinkhosravian's final pass.**
 - **Library.** Kodi-style folders on several drives, NFO files and local artwork, messy file names cleaned up.
 - **Metadata.** TMDB with the user's own key, cached locally so it shows offline.
+- **Clear logos and Find cover.** With the user's own Fanart.tv personal key (Booth, Lens panel), Fetch details
+  saves each title's clear logo and clear art (English first, then textless, then most liked; HD first) beside the
+  other art. Films are looked up by TMDB or IMDb id, series by TheTVDB id, which TMDB supplies. The detail screen
+  and the browse rooms' hero show the logo in place of the typeset title (alt text keeps the title; if the image
+  fails to load the typeset title comes back); cards stay poster-first. Clear art is cached but not shown yet.
+  **Find cover** on the detail screen (needs a TMDB key, not Fanart.tv) opens a room in the Fix match style: the
+  title's own TMDB posters (English and textless, by votes), then the main poster of each search result for the
+  query, as a grid with a big preview. Picking one saves it locally and marks it hand-picked: it wins over the
+  folder's poster, NFO art and TMDB on every rescan and fetch, until Fix match picks another title. A bad key,
+  the limit or no network gives a calm Booth status and keeps what was saved.
 - **Episodes: spoiler blur, missing and upcoming.** A series' season list shows each episode's still (a Kodi
   `-thumb` image beside the file, or TMDB's, saved locally), title and synopsis. With **Spoiler blur** on (Booth
   switch, on by default) an episode not watched yet keeps its still soft and dim, shows "Episode N" instead of its
@@ -148,6 +158,18 @@ announced season, The Wire's watched and next rows, D-pad and A to play, the Boo
 the five switches fitting. `cargo test` covers gap detection, upcoming against today, the date from the clock,
 a `-thumb` still and a found episode on rescan, and old libraries and settings without the new fields.
 
+Logos and covers, in the packed app on a throwaway `PROJECTOR_DATA` with a four-film library (one with a folder
+`poster.jpg`) and one local stand-in for TMDB and Fanart.tv (`PROJECTOR_TMDB_URL`, `PROJECTOR_FANART_URL`): Fetch
+details saves logo and clear art, a title Fanart.tv doesn't know is marked tried with nothing, the detail shows
+the logo; Find cover lists two alternates then the search result, Down and Enter save the first and the detail
+shows it; relaunch, rescan and fetch keep it over `poster.jpg`; a bad Fanart.tv key gives the Booth message and
+keeps logo, clear art and cover; with no TMDB key Find cover points to the Booth; a path that isn't a TMDB file
+name is refused. In the browser demo (headless Edge, a stand-in logo and stand-in covers): the logo on the
+detail and the browse hero, no logo without one, the Booth field, and the Find cover room with a simulated
+controller (A opens it, D-pad, up back to the field, A applies) and Esc. `cargo test` covers logo picking, which
+titles are asked and none without a key, the key-rejected message, the cover path check, the hand cover and logo
+surviving a rescan over `poster.jpg`, and old settings and libraries without the new fields.
+
 ### Not tested yet
 
 A real large library, the Xbox controller inside the player, multiple monitors, resizing the window by hand, a
@@ -164,7 +186,9 @@ by a unit test), and the refetch after Fix match (no TMDB key at hand). For sear
 model (only the stand-in; how well a real model ranks is untested), a library of hundreds of titles, and typing
 with only a controller (there is no on-screen keyboard). For episodes: live TMDB (only the stand-in), real
 stills (stand-in images), a series with dozens of seasons, and episodes TMDB numbers differently from the files
-(absolute numbering, split episodes).
+(absolute numbering, split episodes). For logos and covers: a real Fanart.tv key and live TMDB images (only
+stand-ins), how real logos of different shapes sit in the title area, and series logos in the app (series
+lookups are covered by code paths and a unit test, not the stand-in).
 
 ## Roles
 
@@ -179,9 +203,7 @@ None of these is started.
 1. **Final era art.** idinkhosravian reviews the default packaging and replaces the drawings in
    `projector-app/ui/era/` if he wants a different look.
 
-Later, from the original plan:
-
-- Fanart.tv logos and clear art, web cover search;
+Later: nothing left from the original plan. Waiting on idinkhosravian: the final era-cover art pass (item 1).
 
 ## How we work
 

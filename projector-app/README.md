@@ -21,6 +21,10 @@ On a series, episodes you haven't watched keep their stills blurred and their ti
 **Spoiler blur**; "Show unwatched" reveals a season). With TMDB details, episodes that aren't on disk show as
 empty seats: missing, or coming with their air date.
 
+A Fanart.tv personal key (Booth, on your fanart.tv profile) adds clear logos, shown in place of the title on the
+detail screen. **Find cover** on the detail screen picks a better poster from TMDB (needs the TMDB key); the one
+you pick is saved locally and kept over folder and NFO art.
+
 Search works offline on title, year, decade, director, cast and plot words. Add your own AI key in the Booth
 (OpenAI, or any OpenAI-compatible server: set its address and model there) to describe a title in plain words
 instead. The key stays in your settings; the request carries only a short catalog of your library, and only
@@ -102,7 +106,8 @@ If the project sits in a very long folder path, MSVC fails with `LNK1104`. Set a
 Test runs: `PROJECTOR_DATA=<folder>` keeps settings and the library in that folder instead of yours, and
 `PROJECTOR_QUERY=play=0&diag=1` plays the first title on start and writes what the player saw to
 `<folder>/diag.txt` (`diag=end` plays straight through instead of seeking and pausing).
-`PROJECTOR_TMDB_URL=<url>` sends TMDB requests and images to a local stand-in server.
+`PROJECTOR_TMDB_URL=<url>` sends TMDB requests and images to a local stand-in server, and
+`PROJECTOR_FANART_URL=<url>` does the same for Fanart.tv.
 `PROJECTOR_OMDB_URL=<url>` sends OMDb lookups to a local stand-in server instead of omdbapi.com. For search,
 point the Booth's AI address at a local stand-in instead (no extra setting needed).
 
@@ -114,6 +119,7 @@ URL options: `?room=movies|tv|moods|eras|continue|surprise|booth|detail`, `&item
 - `src-tauri/src/library.rs`: folder scan, name parsing, NFO and artwork, tests (`cargo test`)
 - `src-tauri/src/tmdb.rs`: details and artwork from TMDB, saved for offline use
 - `src-tauri/src/omdb.rs`: IMDb, Rotten Tomatoes and Metacritic scores from OMDb, saved on the item
+- `src-tauri/src/fanart.rs`: clear logos and clear art from Fanart.tv, saved for offline use
 - `src-tauri/src/ask.rs`: search, a local text match or the user's AI ranking library titles
 - `src-tauri/src/mpv.rs`: libmpv, loaded at run time, and the video window behind the app
 - `src-tauri/src/trakt.rs`: Trakt sign-in, sync, ratings and "watching now" (`cargo test` covers the merge)

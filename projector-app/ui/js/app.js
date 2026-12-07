@@ -249,6 +249,11 @@ function cardHTML(it, i) {
   return `<button class="card" data-i="${i}" aria-label="${esc(it.title)}">${posterHTML(it)}${st}</button>`;
 }
 // two stacked backdrops so a new one can fade over the old
+// the title: Fanart.tv's clear logo when there is one, the typeset title otherwise (and if the logo fails to load)
+function titleHTML(it, f) {
+  const t = `<h1 class="t-${f.type}${long(it.title)}">${esc(it.title)}</h1>`;
+  return it.logo ? `<h1 class="logo t-${f.type}${long(it.title)}"><img src="${esc(art(it.logo))}" alt="${esc(it.title)}" decoding="async" onerror="this.parentNode.classList.add('nologo')"><span aria-hidden="true">${esc(it.title)}</span></h1>` : t;
+}
 function backdrop(bg, it) {
   const [a, b] = $$('img', bg), next = a.classList.contains('on') ? b : a, prev = next === a ? b : a;
   const src = art(it?.fanart || it?.poster || '');
@@ -466,7 +471,7 @@ function browse(id, name, base, chips, opts = {}) {
       this.i = i;
       const f = FAM[famOf(it)];
       this.el.style.setProperty('--tint', f.acc);
-      this.info.innerHTML = `<div class="kicker"><i></i>${esc(f.name)}${it.kind === 'show' ? ' · Series' : ''}</div>${badge(it)}<h1 class="t-${f.type}${long(it.title)}">${esc(it.title)}</h1><div class="meta">${metaLine(it)}</div><p class="plot">${esc(it.plot)}</p>`;
+      this.info.innerHTML = `<div class="kicker"><i></i>${esc(f.name)}${it.kind === 'show' ? ' · Series' : ''}</div>${badge(it)}${titleHTML(it, f)}<div class="meta">${metaLine(it)}</div><p class="plot">${esc(it.plot)}</p>`;
       reveal(this.info);
       clearTimeout(this.bgT);
       this.bgT = setTimeout(() => {
@@ -558,13 +563,13 @@ room('detail', {
     if (show && this.season == null) this.season = n ? n.season : it.episodes[0]?.season || 1;
     const seasons = show ? [...new Set([...it.episodes, ...(it.absent || [])].map(e => e.season))].sort((a, b) => a - b) : [];
     $('.body', this.el).innerHTML = `<div class="col"><div class="kicker"><i></i>${show ? 'Series' : 'Film'} · ${esc(f.name)}</div>${badge(it)}
-      <h1 class="t-${f.type}${long(it.title)}">${esc(it.title)}</h1>${it.tagline ? `<p class="tag">${esc(it.tagline)}</p>` : ''}
+      ${titleHTML(it, f)}${it.tagline ? `<p class="tag">${esc(it.tagline)}</p>` : ''}
       <div class="meta">${[it.year, !show && runtime(it.runtime), it.rating && '★ ' + it.rating.toFixed(1), it.mpaa, it.resolution, show && `${it.episodes.length} episodes`, onWatchlist(it) && 'On your watchlist'].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}${[['IMDb', it.imdbRating], ['RT', it.rtRating], ['MC', it.mcRating]].filter(x => x[1]).map(([k, v]) => `<span class="score"><small>${k}</small>${esc(v)}</span>`).join('')}</div>
       ${it.plot ? `<p class="plot">${esc(it.plot)}</p>` : ''}
       ${people.length ? `<dl class="people">${people.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
       <div class="acts"><button class="btn play" data-a="play">${ICON.play}${show && n ? 'Play ' + epCode(n) : it.resume > 30 ? `Resume <small>${clock(it.resume)}</small>` : 'Play'}</button>
         ${show ? '' : `<button class="btn" data-a="watch">${it.state === 'watched' ? 'Mark unwatched' : 'Mark watched'}</button>`}
-        <button class="btn" data-a="folder">Show in folder</button><button class="btn" data-a="fix">Fix match</button></div>${L.trakt.user ? rateHTML(L.trakt.ratings[it.id] || 0) : ''}</div>
+        <button class="btn" data-a="folder">Show in folder</button><button class="btn" data-a="fix">Fix match</button><button class="btn" data-a="cover">Find cover</button></div>${L.trakt.user ? rateHTML(L.trakt.ratings[it.id] || 0) : ''}</div>
       ${show ? this.seasonHTML(it, seasons, n)
         : `<div class="poster">${posterHTML(it, false)}</div>`}`;
     const body = $('.body', this.el);
@@ -575,6 +580,7 @@ room('detail', {
       else if (b.dataset.a === 'watch') this.mark(it, null, it.state === 'watched' ? 'unwatched' : 'watched');
       else if (b.dataset.a === 'folder') api.reveal(it.path || it.folder).catch(e => toast(String(e)));
       else if (b.dataset.a === 'fix') { if (L.settings.tmdbKey) go('match', it); else { SFX.error(); toast('Add a TMDB key in the Booth to fix matches.'); } }
+      else if (b.dataset.a === 'cover') { if (L.settings.tmdbKey) go('cover', it); else { SFX.error(); toast('Add a TMDB key in the Booth to find covers.'); } }
       else if (b.dataset.r) this.rate(it, +b.dataset.r);
       else if (b.dataset.a === 'peek') { this.peek = !this.peek; SFX.detent(); this.render(); $('[data-a="peek"]', this.el)?.focus({ preventScroll: true }); }
       else if (b.dataset.s) { this.season = +b.dataset.s; SFX.detent(); this.render(); $(`.chip[data-s="${b.dataset.s}"]`, this.el).focus({ preventScroll: true }); }
@@ -700,6 +706,79 @@ room('match', {
     return false;
   },
   letter(c) { const q = $('#mq', this.el); q.focus({ preventScroll: true }); q.value += c; },
+});
+
+// ---------- find cover: pick a better poster from TMDB; it wins over folder and NFO art ----------
+room('cover', {
+  name: 'Find cover', seq: 0,
+  build() {
+    this.el.classList.add('match');
+    this.el.innerHTML = `<div class="bg"><div class="base"></div><img alt=""><img alt=""><div class="tint"></div><div class="scrim"></div></div>
+      <div class="col"><div class="kicker"><i></i>Find cover</div><h1>A better cover?</h1><p class="now"></p>
+        <div class="field"><label for="cq">Search TMDB</label><input id="cq" type="search" spellcheck="false" autocomplete="off" placeholder="Title, and the year if you know it"></div>
+        <div class="status" aria-live="polite"></div><div class="list grid" role="list"></div></div>
+      <div class="pick"><div class="poster"></div><p></p></div><div class="vig"></div>${hints([['Enter', 'Search · Use'], ['Arrows', 'Covers'], ['Esc', 'Back']])}`;
+    const q = $('#cq', this.el), list = $('.list', this.el);
+    q.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); setKbd(true); this.search(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); q.blur(); back(); }
+      else if (e.key === 'ArrowDown' && this.hits.length) { e.preventDefault(); e.stopPropagation(); setKbd(true); this.first(); }
+    });
+    list.onclick = e => { const b = e.target.closest('.cv'); if (b) this.apply(+b.dataset.n); };
+    list.addEventListener('focusin', e => { const b = e.target.closest('.cv'); if (b) this.preview(this.hits[+b.dataset.n]); });
+    list.addEventListener('mouseover', e => { const b = e.target.closest('.cv'); if (b && !kbd && this.hovered !== b) { this.hovered = b; this.preview(this.hits[+b.dataset.n]); } });
+  },
+  enter(arg, back) {
+    if (back) return;
+    const it = byId(arg?.id) || arg; if (!it) return;
+    this.it = it; this.hits = []; this.busy = false;
+    this.el.style.setProperty('--tint', FAM[famOf(it)].acc);
+    backdrop($('.bg', this.el), it);
+    $('.now', this.el).innerHTML = `For <b>${esc(it.title)}${it.year ? ' (' + it.year + ')' : ''}</b>. The one you pick is saved on this PC and kept over folder and NFO art.`;
+    $('#cq', this.el).value = it.title + (it.year ? ' ' + it.year : '');
+    $('.list', this.el).innerHTML = '';
+    this.preview(null);
+    this.search(false);
+  },
+  shown() { if (!this.el.contains(document.activeElement)) $('#cq', this.el).focus({ preventScroll: true }); },
+  async search(focusFirst) {
+    const q = $('#cq', this.el).value.trim(), st = $('.status', this.el), list = $('.list', this.el), n = ++this.seq;
+    st.textContent = 'Looking for covers…';
+    let hits;
+    try { hits = await api.coverSearch(this.it.id, q); }
+    catch (e) { if (n === this.seq) { st.textContent = String(e); list.innerHTML = ''; this.hits = []; SFX.error(); } return; }
+    if (n !== this.seq || cur !== this) return;
+    this.hits = hits;
+    st.textContent = hits.length ? `${hits.length} cover${hits.length === 1 ? '' : 's'}` : `No covers on TMDB for “${q}”. Try the original title, or drop the year.`;
+    list.innerHTML = hits.map((h, i) => `<button class="cv" role="listitem" data-n="${i}" aria-label="${esc(h.title)}${h.year ? ' ' + h.year : ''}, ${esc(h.note)}">${h.thumb ? `<img src="${esc(h.thumb)}" loading="lazy" decoding="async" alt="">` : posterHTML({ title: h.title, year: h.year, genres: this.it.genres }, false)}</button>`).join('');
+    if (motion()) $$('.cv', list).forEach((b, i) => b.animate([{ opacity: 0, transform: 'translateY(.6rem)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * 25, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }));
+    if (focusFirst && hits.length) { $('.cv', list).focus({ preventScroll: true }); SFX.tick(); }
+  },
+  // the big poster on the right is the one under focus; the current cover until then
+  preview(h) {
+    const box = $('.pick', this.el), it = this.it;
+    $('.poster', box).innerHTML = h ? (h.thumb ? `<img src="${esc(h.thumb.replace('/w342/', '/w500/'))}" decoding="async" alt="">` : posterHTML({ title: h.title, year: h.year, genres: it.genres }, false)) : posterHTML(it, false);
+    $('p', box).textContent = h ? `${h.title}${h.year ? ' (' + h.year + ')' : ''} · ${h.note} · Enter to use` : 'The current cover';
+    if (motion()) $('.poster', box).animate([{ opacity: .3, filter: 'blur(.6rem)' }, { opacity: 1, filter: 'none' }], { duration: 320, easing: 'cubic-bezier(.16,1,.3,1)' });
+  },
+  async apply(n) {
+    const h = this.hits[n], st = $('.status', this.el);
+    if (!h || this.busy) return;
+    this.busy = true; st.textContent = 'Saving the cover…'; SFX.select();
+    try { L = await api.coverApply(this.it.id, h.path); }
+    catch (e) { this.busy = false; st.textContent = ''; SFX.error(); return toast(`${e}`); }
+    this.busy = false; dirtyAll(); SFX.done();
+    toast(inApp ? 'New cover saved.' : 'In the desktop app this cover is saved and kept.');
+    if (cur === this) back();
+  },
+  // down from the field lands on the first cover, not whichever sits under the field's middle
+  first() { $('.cv', this.el)?.focus({ preventScroll: true }); SFX.tick(); },
+  key(k) {
+    if (k === 'ok' && document.activeElement?.id === 'cq') { this.search(true); return true; }
+    if (k === 'down' && document.activeElement?.id === 'cq' && this.hits.length) { this.first(); return true; }
+    return false;
+  },
+  letter(c) { const q = $('#cq', this.el); q.focus({ preventScroll: true }); q.value += c; },
 });
 
 // ---------- search: the library by title, name or plain words ----------
@@ -852,9 +931,10 @@ room('booth', {
           <div class="field"><label for="aikey">AI API key</label><input id="aikey" type="password" spellcheck="false" autocomplete="off" placeholder="Paste your key"></div>
           <div class="pair"><div class="field"><label for="aiurl">Address</label><input id="aiurl" spellcheck="false" autocomplete="off"></div><div class="field"><label for="aimodel">Model</label><input id="aimodel" spellcheck="false" autocomplete="off"></div></div></section>
         <section class="panel lens"><h3>Lens · details</h3>
-          <p class="note">Projector reads Kodi NFO files and the artwork already in your folders. For everything else it can ask TMDB with your own free API key. Critics' scores come from OMDb, with your own free key from omdbapi.com. Posters, backdrops and scores are saved locally, so they still show offline.</p>
+          <p class="note">Projector reads Kodi NFO files and the artwork already in your folders. For everything else it can ask TMDB with your own free API key. Scores come from OMDb (free key at omdbapi.com), title logos from Fanart.tv (personal key on your fanart.tv profile). Everything is saved locally for offline use.</p>
           <div class="field"><label for="tmdb">TMDB API key or read access token</label><input id="tmdb" type="password" spellcheck="false" autocomplete="off" placeholder="Paste your key"></div>
           <div class="field"><label for="omdb">OMDb API key</label><input id="omdb" type="password" spellcheck="false" autocomplete="off" placeholder="Paste your key"></div>
+          <div class="field"><label for="fanart">Fanart.tv personal API key</label><input id="fanart" type="password" spellcheck="false" autocomplete="off" placeholder="Paste your key"></div>
           <div class="row"><button class="btn small play" data-a="fetch" data-after-input>Fetch details</button></div><div class="meter"><i></i></div><div class="status metast"></div></section>
         <section class="panel trakt"><h3>Trakt · sync</h3><div class="tk"></div><div class="status tkst"></div></section>
         <section class="panel switches"><h3>Switches</h3>${SWITCHES.map(([k, n, d]) => `<button class="switch" role="switch" data-s="${k}"><span class="tog"></span><span><b>${n}</b><small>${d}</small></span></button>`).join('')}<div class="stats"></div></section>
@@ -872,6 +952,7 @@ room('booth', {
     });
     $('#tmdb', this.el).addEventListener('change', e => this.save({ tmdbKey: e.target.value.trim() }));
     $('#omdb', this.el).addEventListener('change', e => this.save({ omdbKey: e.target.value.trim() }));
+    $('#fanart', this.el).addEventListener('change', e => this.save({ fanartKey: e.target.value.trim() }));
     $('#aikey', this.el).addEventListener('change', e => this.save({ aiKey: e.target.value.trim() }));
     $('#aiurl', this.el).addEventListener('change', e => this.save({ aiUrl: e.target.value.trim() || 'https://api.openai.com/v1' }));
     $('#aimodel', this.el).addEventListener('change', e => this.save({ aiModel: e.target.value.trim() || 'gpt-4.1-mini' }));
@@ -896,6 +977,7 @@ room('booth', {
       : '<p class="note">No folders yet. Add the drives or folders that hold your films and series. Kodi-style folders work as they are.</p>';
     $('#tmdb', this.el).value = s.tmdbKey || '';
     $('#omdb', this.el).value = s.omdbKey || '';
+    $('#fanart', this.el).value = s.fanartKey || '';
     $('#aikey', this.el).value = s.aiKey || '';
     $('#aiurl', this.el).value = s.aiUrl || 'https://api.openai.com/v1';
     $('#aimodel', this.el).value = s.aiModel || 'gpt-4.1-mini';
@@ -964,14 +1046,14 @@ room('booth', {
     try {
       L = await api.scan(); dirtyAll(); this.render();
       st.textContent = `Found ${films().length} films and ${shows().length} series.`; SFX.done();
-      if (L.settings.tmdbKey && L.items.some(i => !i.tmdbTried) || L.settings.omdbKey && L.items.some(i => !i.omdbTried)) this.fetch();
+      if (L.settings.tmdbKey && L.items.some(i => !i.tmdbTried) || L.settings.omdbKey && L.items.some(i => !i.omdbTried) || L.settings.fanartKey && L.items.some(i => !i.fanartTried)) this.fetch();
     } catch (e) { st.textContent = String(e); SFX.error(); }
   },
   async fetch() {
     const st = $('.metast', this.el);
-    if (!L.settings.tmdbKey && !L.settings.omdbKey) { st.textContent = 'Paste a TMDB key first. It is free at themoviedb.org under Settings, API.'; $('#tmdb', this.el).focus(); return; }
+    if (!L.settings.tmdbKey && !L.settings.omdbKey && !L.settings.fanartKey) { st.textContent = 'Paste a TMDB key first. It is free at themoviedb.org under Settings, API.'; $('#tmdb', this.el).focus(); return; }
     if (this.fetching) return;
-    this.fetching = true; st.textContent = L.settings.tmdbKey ? 'Asking TMDB…' : 'Asking OMDb…';
+    this.fetching = true; st.textContent = L.settings.tmdbKey ? 'Asking TMDB…' : L.settings.omdbKey ? 'Asking OMDb…' : 'Asking Fanart.tv…';
     try { await api.fetchMeta(); SFX.done(); }
     catch (e) { st.textContent = String(e); SFX.error(); }
     // whatever arrived before a stop (a bad OMDb key, the daily limit) still shows
