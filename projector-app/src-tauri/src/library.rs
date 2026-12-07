@@ -400,7 +400,12 @@ pub fn scan(roots: &[String], old: &[Item]) -> Vec<Item> {
             if it.runtime == 0 {
                 it.runtime = p.runtime;
             }
-            if it.source == "filename" && p.source == "tmdb" {
+            if p.source == "fixed" {
+                // a match picked by hand on the fix-match screen wins over NFO files and local art
+                let eps = std::mem::take(&mut it.episodes);
+                let (folder, path, size, resolution) = (it.folder.clone(), it.path.clone(), it.size, it.resolution.clone());
+                *it = Item { episodes: eps, folder, path, size, resolution, ..(*p).clone() };
+            } else if it.source == "filename" && p.source == "tmdb" {
                 it.title = p.title.clone();
                 if p.year > 0 {
                     it.year = p.year;
@@ -414,7 +419,7 @@ pub fn scan(roots: &[String], old: &[Item]) -> Vec<Item> {
                     e.last_played = pe.last_played;
                     e.resume = pe.resume;
                     e.length = pe.length;
-                    if e.title.is_empty() {
+                    if e.title.is_empty() || p.source == "fixed" {
                         e.title = pe.title.clone();
                     }
                 }
@@ -541,6 +546,14 @@ mod tests {
         let ch = items.iter().find(|i| i.kind == "show").expect("show");
         assert_eq!(ch.title, "Chernobyl");
         assert_eq!(ch.episodes.len(), 2);
+        // a match fixed by hand survives a rescan, over the NFO and the folder poster
+        let mut old = items.clone();
+        let h = old.iter_mut().find(|i| i.title == "Heat").unwrap();
+        (h.title, h.year, h.tmdb_id, h.poster, h.genres, h.source) = ("Heat".into(), 1986, "5643".into(), "art/x-5643-poster.jpg".into(), vec!["Drama".into()], "fixed".into());
+        let again = scan(&roots, &old);
+        let heat = again.iter().find(|i| i.tmdb_id == "5643").expect("fixed heat");
+        assert_eq!((heat.year, heat.poster.as_str(), heat.genres.len()), (1986, "art/x-5643-poster.jpg", 1));
+        assert!(heat.path.ends_with("Heat (1995).mkv"));
         let _ = fs::remove_dir_all(&tmp);
     }
 }

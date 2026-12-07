@@ -561,7 +561,7 @@ room('detail', {
       ${people.length ? `<dl class="people">${people.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
       <div class="acts"><button class="btn play" data-a="play">${ICON.play}${show && n ? 'Play ' + epCode(n) : it.resume > 30 ? `Resume <small>${clock(it.resume)}</small>` : 'Play'}</button>
         ${show ? '' : `<button class="btn" data-a="watch">${it.state === 'watched' ? 'Mark unwatched' : 'Mark watched'}</button>`}
-        <button class="btn" data-a="folder">Show in folder</button></div>${L.trakt.user ? rateHTML(L.trakt.ratings[it.id] || 0) : ''}</div>
+        <button class="btn" data-a="folder">Show in folder</button><button class="btn" data-a="fix">Fix match</button></div>${L.trakt.user ? rateHTML(L.trakt.ratings[it.id] || 0) : ''}</div>
       ${show ? `<div class="eps"><div class="seasons">${seasons.map(s => `<button class="chip${s === this.season ? ' sel' : ''}" data-s="${s}">${s === 0 ? 'Specials' : 'Season ' + s}</button>`).join('')}</div><div class="list">${it.episodes.filter(e => e.season === this.season).sort((a, b) => a.episode - b.episode).map(e => `<button class="ep ${e.state}${n && e.id === n.id ? ' next' : ''}" data-e="${e.id}"><code>${epCode(e)}</code><span>${esc(e.title || 'Episode ' + e.episode)}</span><em>${e.state === 'watched' ? '✓' : e.state === 'started' ? '◐' : ''}</em></button>`).join('')}</div></div>`
         : `<div class="poster">${posterHTML(it, false)}</div>`}`;
     const body = $('.body', this.el);
@@ -571,6 +571,7 @@ room('detail', {
       if (b.dataset.a === 'play') playItem(it);
       else if (b.dataset.a === 'watch') this.mark(it, null, it.state === 'watched' ? 'unwatched' : 'watched');
       else if (b.dataset.a === 'folder') api.reveal(it.path || it.folder).catch(e => toast(String(e)));
+      else if (b.dataset.a === 'fix') { if (L.settings.tmdbKey) go('match', it); else { SFX.error(); toast('Add a TMDB key in the Booth to fix matches.'); } }
       else if (b.dataset.r) this.rate(it, +b.dataset.r);
       else if (b.dataset.s) { this.season = +b.dataset.s; SFX.detent(); this.render(); $(`.chip[data-s="${b.dataset.s}"]`, this.el).focus({ preventScroll: true }); }
       else if (b.dataset.e) playItem(it, it.episodes.find(x => x.id === b.dataset.e));
@@ -599,6 +600,85 @@ room('detail', {
     if (k === 'alt') { const e = a?.dataset?.e; if (e) { const ep = this.it.episodes.find(x => x.id === e); this.mark(this.it, ep, ep.state === 'watched' ? 'unwatched' : 'watched'); } else playItem(this.it); return true; }
     return false;
   },
+});
+
+// ---------- fix match: search TMDB by hand when the automatic match picked the wrong title ----------
+room('match', {
+  name: 'Fix match', seq: 0,
+  build() {
+    this.el.innerHTML = `<div class="bg"><div class="base"></div><img alt=""><img alt=""><div class="tint"></div><div class="scrim"></div></div>
+      <div class="col"><div class="kicker"><i></i>Fix match</div><h1>Wrong title?</h1><p class="now"></p>
+        <div class="field"><label for="mq">Search TMDB</label><input id="mq" type="search" spellcheck="false" autocomplete="off" placeholder="Title, and the year if you know it"></div>
+        <div class="status" aria-live="polite"></div><div class="list" role="list"></div></div>
+      <div class="pick"><div class="poster"></div><p></p></div><div class="vig"></div>${hints([['Enter', 'Search · Pick'], ['↓', 'Results'], ['Esc', 'Back']])}`;
+    const q = $('#mq', this.el), list = $('.list', this.el);
+    // Enter searches and Esc leaves, before the app's own input handling sees the key
+    q.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); setKbd(true); this.search(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); q.blur(); back(); }
+    });
+    list.onclick = e => { const b = e.target.closest('.hit'); if (b) this.apply(b.dataset.id); };
+    list.addEventListener('focusin', e => { const b = e.target.closest('.hit'); if (b) this.preview(this.hits[+b.dataset.n]); });
+    list.addEventListener('mouseover', e => { const b = e.target.closest('.hit'); if (b && !kbd && this.shownHit !== b) { this.shownHit = b; this.preview(this.hits[+b.dataset.n]); } });
+  },
+  enter(arg, back) {
+    if (back) return;
+    const it = byId(arg?.id) || arg; if (!it) return;
+    this.it = it; this.hits = []; this.busy = false;
+    this.el.style.setProperty('--tint', FAM[famOf(it)].acc);
+    backdrop($('.bg', this.el), it);
+    $('.now', this.el).innerHTML = `Matched now to <b>${esc(it.title)}${it.year ? ' (' + it.year + ')' : ''}</b>${it.tmdbId ? ` <code>TMDB ${esc(it.tmdbId)}</code>` : ' · no TMDB match'}`;
+    $('#mq', this.el).value = it.title + (it.year ? ' ' + it.year : '');
+    $('.list', this.el).innerHTML = '';
+    this.preview(null);
+    this.search(false);
+  },
+  shown() { if (!this.el.contains(document.activeElement)) $('#mq', this.el).focus({ preventScroll: true }); },
+  async search(focusFirst) {
+    const q = $('#mq', this.el).value.trim(), st = $('.status', this.el), list = $('.list', this.el), n = ++this.seq;
+    if (!q) { this.hits = []; list.innerHTML = ''; st.textContent = 'Type a title to search.'; return; }
+    st.textContent = 'Searching TMDB…';
+    let hits;
+    try { hits = await api.tmdbSearch(q, this.it.kind); }
+    catch (e) { if (n === this.seq) { st.textContent = String(e); list.innerHTML = ''; this.hits = []; SFX.error(); } return; }
+    if (n !== this.seq || cur !== this) return; // a newer search, or the user left
+    this.hits = hits;
+    const kind = this.it.kind === 'show' ? 'Series' : 'Film';
+    st.textContent = hits.length ? `${hits.length} result${hits.length === 1 ? '' : 's'}` : `Nothing on TMDB for “${q}”. Try the original title, or drop the year.`;
+    list.innerHTML = hits.map((h, i) => `<button class="hit${h.id === this.it.tmdbId ? ' current' : ''}" role="listitem" data-id="${esc(h.id)}" data-n="${i}">
+      <span class="th">${h.poster ? `<img src="${esc(h.poster)}" loading="lazy" decoding="async" alt="">` : '<i></i>'}</span>
+      <span class="tx"><b>${esc(h.title)}</b><small>${[h.year || 'Year unknown', kind, h.original && h.original !== h.title && h.original].filter(Boolean).map(x => esc(String(x))).join(' · ')}</small>${h.overview ? `<em>${esc(h.overview)}</em>` : ''}</span>
+      ${h.id === this.it.tmdbId ? '<span class="cur">Current</span>' : ''}</button>`).join('');
+    if (motion()) $$('.hit', list).forEach((b, i) => b.animate([{ opacity: 0, transform: 'translateY(.5rem)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: i * 35, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }));
+    if (focusFirst && hits.length) { $('.hit', list).focus({ preventScroll: true }); SFX.tick(); }
+  },
+  // the poster on the right follows the result under focus, so you can see which release it is
+  preview(h) {
+    const box = $('.pick', this.el), it = this.it;
+    $('.poster', box).innerHTML = h ? (h.poster ? `<img src="${esc(h.poster.replace('/w185/', '/w500/'))}" decoding="async" alt="">` : posterHTML({ ...h, genres: it.genres }, false)) : posterHTML(it, false);
+    $('p', box).textContent = !h || h.id === it.tmdbId ? 'The current match' : 'Enter to use this match';
+    if (motion()) $('.poster', box).animate([{ opacity: .3, filter: 'blur(.6rem)' }, { opacity: 1, filter: 'none' }], { duration: 320, easing: 'cubic-bezier(.16,1,.3,1)' });
+  },
+  async apply(tmdbId) {
+    if (this.busy) return;
+    const it = this.it, h = this.hits.find(x => x.id === tmdbId), st = $('.status', this.el);
+    if (!h) return;
+    if (tmdbId === it.tmdbId) { toast('That is already the match.'); return; }
+    this.busy = true; st.textContent = `Fetching ${h.title}…`; SFX.select();
+    try { L = await api.tmdbFix(it.id, tmdbId); }
+    catch (e) { this.busy = false; st.textContent = ''; SFX.error(); return toast(`${e} The old match is kept.`); }
+    this.busy = false;
+    dirtyAll(); SFX.done();
+    toast(`Matched to ${h.title}${h.year ? ' (' + h.year + ')' : ''}.`);
+    if (cur === this) back();
+  },
+  key(k) {
+    const a = document.activeElement;
+    if (k === 'ok' && a?.id === 'mq') { this.search(true); return true; }
+    if (k === 'up' && a?.classList.contains('hit') && !a.previousElementSibling) { $('#mq', this.el).focus({ preventScroll: true }); SFX.tick(); return true; }
+    return false;
+  },
+  letter(c) { const q = $('#mq', this.el); q.focus({ preventScroll: true }); q.value += c; },
 });
 
 function rateHTML(r) {

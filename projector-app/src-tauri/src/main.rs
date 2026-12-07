@@ -283,6 +283,17 @@ async fn fetch_metadata(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn tmdb_search(app: AppHandle, query: String, kind: String) -> Result<Vec<serde_json::Value>, String> {
+    tmdb::search(app, query, kind).await
+}
+
+#[tauri::command]
+async fn tmdb_fix(app: AppHandle, id: String, tmdb_id: String) -> Result<Snapshot, String> {
+    tmdb::fix(app.clone(), id, tmdb_id).await?;
+    Ok(snapshot(&app.state::<AppState>().0.lock().unwrap()))
+}
+
+#[tauri::command]
 async fn trakt_connect(app: AppHandle) -> Result<serde_json::Value, String> {
     trakt::connect(app).await
 }
@@ -326,7 +337,7 @@ fn main() {
             app.manage(AppState(Mutex::new(d)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_state, set_settings, pick_folder, scan_library, set_watch_state, play, open_in_app, set_progress, player_scrobble, subtitles, diag, start_query, mpv_available, mpv_open, mpv_command, mpv_set, mpv_get, mpv_close, reveal, fetch_metadata, trakt_connect, trakt_disconnect, trakt_sync, trakt_rate])
+        .invoke_handler(tauri::generate_handler![get_state, set_settings, pick_folder, scan_library, set_watch_state, play, open_in_app, set_progress, player_scrobble, subtitles, diag, start_query, mpv_available, mpv_open, mpv_command, mpv_set, mpv_get, mpv_close, reveal, fetch_metadata, tmdb_search, tmdb_fix, trakt_connect, trakt_disconnect, trakt_sync, trakt_rate])
         .run(tauri::generate_context!())
         .expect("error while running Projector");
 }
