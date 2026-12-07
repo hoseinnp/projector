@@ -15,6 +15,10 @@ finished or a new one comes up.
   (Booth when there is no library yet). Y / Start, or Esc from a root room, opens a full-screen directory overlay:
   Gate mark, light field, and a vertical program board of the seven stops. Choosing one lens-cuts into that room
   and clears the back stack so root rooms stay peers.
+- **Package.** `projector-app/pack.ps1` builds the release and puts `Projector.exe` and `libmpv-2.dll` together in
+  `projector-app/dist/Projector/` (`-Zip` adds `dist/Projector.zip`). The DLL comes from `vendor/` and stays out of
+  git; without it the script stops before building and points to the README. Not an installer with setup wizard,
+  updater or signing.
 - **Library.** Kodi-style folders on several drives, NFO files and local artwork, messy file names cleaned up.
 - **Metadata.** TMDB with the user's own key, cached locally so it shows offline.
 - **Trakt.** Device-code sign-in with your own Trakt API app; watched marks both ways, watchlist shelf, ratings on
@@ -47,12 +51,18 @@ The lens cut and the theater directory, in a browser (Edge, the engine WebView2 
 - Enter or Esc pressed again during a cut: one cut only;
 - keyboard, mouse (hover and click) and the wheel on the program board; a simulated controller (D-pad, A, B, Y).
 
+The package: a fresh `pack.ps1 -Zip` gives the exe and DLL side by side; the unzipped copy, run with
+`PROJECTOR_DATA` on a throwaway folder and a one-film test library, played with mpv (`engine: mpv` in
+`diag.txt`) and fell back to WebView2 once the DLL was removed; packing without `vendor/libmpv-2.dll` stops with
+the README pointer; `cargo test` passes.
+
 ### Not tested yet
 
 A real large library, the Xbox controller inside the player, multiple monitors, resizing the window by hand, a
 live Trakt account, flicker when switching between apps. For the lens cut and the theater directory: a real Xbox
 controller (only a simulated one), the built app (only a browser), and the directory staying shut while the
-player is open (guarded in code; the browser demo can't run the player).
+player is open (guarded in code; the browser demo can't run the player). For the package: a PC that has never
+had the app or Rust, and Windows 10 without WebView2.
 
 ## Roles
 
@@ -66,10 +76,9 @@ None of these is started.
 
 1. **Fix-match screen.** Correct a title that was matched to the wrong film: search TMDB by hand and pick.
    Build: hoseinnp. Look: idinkhosravian.
-2. **Installer.** Package `Projector.exe` together with `libmpv-2.dll`. Build: hoseinnp.
-3. **Audio and subtitle menu** in the player, replacing the S/A cycling with a proper list. Build: hoseinnp.
+2. **Audio and subtitle menu** in the player, replacing the S/A cycling with a proper list. Build: hoseinnp.
    Look: idinkhosravian.
-4. **Real era covers** for the load sequence. idinkhosravian picks the style and the image source; hoseinnp wires
+3. **Real era covers** for the load sequence. idinkhosravian picks the style and the image source; hoseinnp wires
    them in.
 
 Later, from the original plan:
