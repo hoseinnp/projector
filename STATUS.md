@@ -64,6 +64,12 @@ finished or a new one comes up.
   that are in the library are shown. A rejected key, an error or no network gives a calm note and the local
   matches. Letter jumps in the browse rooms are unchanged. The directory rows are a little tighter to fit the
   eighth stop.
+- **On-screen keyboard.** On a controller, A on the query field of Search, Fix match or Find cover drops a
+  keyboard panel under it (Search opens it by itself when reached on a controller): digits, QWERTY letters, a few
+  marks, Space, Delete, Clear and Search. D-pad moves, A types, X deletes, Y or the Search key runs the field's own
+  search and closes it; B closes only the keyboard, and a second B goes back as Esc does. A physical keyboard
+  still types into the field while it is up, mouse clicks on keys type, and a click elsewhere closes it. Basic
+  Latin only (no accents or other scripts). Booth key fields don't use it.
 - **OMDb scores.** With the user's own free OMDb key (Booth, under the TMDB key), Fetch details adds IMDb, Rotten
   Tomatoes and Metacritic scores to each title, and the detail screen shows the ones OMDb has as quiet chips in
   the meta row (IMDb 7.8 · RT 92% · MC 74). Lookups go by IMDb id, else title, year and type, for films and series
@@ -151,6 +157,14 @@ nonsense queries, and a simulated controller (Y → Search, A, D-pad, B). `cargo
 reading AI replies (unknown and repeated ids, code fences, bare arrays, prose), the catalog cap, and old settings
 without the AI fields.
 
+On-screen keyboard, in the browser demo (headless Edge) with a simulated controller, 20 checks: Y → directory →
+Search opens it with focus on Q; D-pad and A type "alien", X deletes a slip; Y closes it and searches with the
+first hit focused; A opens the hit, B comes back to the same results; Up to the field and A brings it back;
+digits and Clear; the first B closes only the keyboard, the second opens the directory as Esc does there;
+keyboard only (`/`, typing, Enter, Esc) never shows it; physical keys and Backspace type while it is up; a mouse
+click on a key types and a click elsewhere closes it; Fix match and Find cover open it from their fields and Y
+searches "heat" there; no page errors.
+
 Episodes, in the packed app on a throwaway `PROJECTOR_DATA` with a series of S01E01 and S01E03 on disk and a local
 stand-in for TMDB (`PROJECTOR_TMDB_URL`): Fetch details saves stills, synopses and air dates, and lists S01E02 as
 missing and S02E01 (2099) and S02E02 (no date) as upcoming, without asking for specials; with E01 watched, E01 is
@@ -208,8 +222,8 @@ In the packed app on a throwaway `PROJECTOR_DATA`, against real services (14 che
 - **Needs other hardware or setup:** a real large library (hundreds of titles, dozens of seasons), multiple
   monitors, resizing the window by hand, flicker when switching apps, a PC that never had the app or Rust,
   Windows 10 without WebView2, the WebView2 fallback inside the built app.
-- **Edge cases:** episodes TMDB numbers differently from the files (absolute numbering, split episodes), typing a
-  search with only a controller (no on-screen keyboard), a series lookup for OMDb in the app (unit test only).
+- **Edge cases:** episodes TMDB numbers differently from the files (absolute numbering, split episodes), the
+  on-screen keyboard with a real controller and in the packed app (simulated controller in a browser only), a series lookup for OMDb in the app (unit test only).
 
 ## Roles
 
