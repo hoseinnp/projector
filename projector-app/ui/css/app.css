@@ -319,6 +319,23 @@ body.web #bar .wb { display: none; }
 .player .notice { position: absolute; right: 3rem; top: 3.8rem; max-width: 30rem; padding: 1rem 1.2rem; border-radius: .4rem; background: rgba(16, 15, 20, .9); box-shadow: 0 0 0 1px var(--line); font-size: .95rem; line-height: 1.5; color: var(--dim); opacity: 0; transform: translateY(-.6rem); transition: opacity .3s, transform .4s var(--out); pointer-events: none; }
 .player .notice.on { opacity: 1; transform: none; pointer-events: auto; }
 .player .notice .btn { display: flex; width: max-content; margin-top: .8rem; }
+/* the audio and subtitle menu: a dim panel over the picture, above the control bar */
+.player .tracks { position: absolute; right: 3rem; bottom: 8.6rem; display: none; grid-template-columns: 1fr 1fr; gap: 1.4rem; width: 46rem; max-height: calc(100% - 16rem); padding: 1.3rem 1.2rem 1.1rem;
+  border-radius: .5rem; background: rgba(12, 11, 15, .84); backdrop-filter: blur(14px); box-shadow: 0 0 0 1px var(--line), 0 2rem 4rem -1rem rgba(0, 0, 0, .8); }
+.player.menu .tracks { display: grid; }
+.player .tracks section { min-width: 0; display: flex; flex-direction: column; }
+.player .tracks h4 { padding: 0 .7rem .8rem; font: 500 .72rem/1 var(--disp); letter-spacing: .22em; text-transform: uppercase; color: var(--faint); }
+.player .tracks .rows { overflow: hidden auto; scrollbar-width: none; display: flex; flex-direction: column; gap: .15rem; }
+.player .tracks p { padding: .5rem .7rem; font-size: .9rem; line-height: 1.5; color: var(--faint); }
+.player .trk { display: grid; grid-template-columns: 1.4rem 1fr; align-items: center; gap: .5rem; padding: .62rem .7rem; border-radius: .35rem; text-align: left; transition: background .15s, box-shadow .15s; }
+.player .trk:hover { background: rgba(243, 239, 230, .07); }
+.player .trk:focus-visible, .player .trk.kf { outline: none; background: rgba(243, 239, 230, .1); box-shadow: inset 0 0 0 .14rem var(--amber); }
+.player .trk i { width: .55rem; height: .55rem; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(243, 239, 230, .3); transition: background .2s, box-shadow .2s; }
+.player .trk.sel i { background: var(--tint); box-shadow: 0 0 .6rem color-mix(in srgb, var(--tint) 70%, transparent); }
+.player .trk span { min-width: 0; display: flex; flex-direction: column; gap: .25rem; }
+.player .trk b { font-weight: 500; font-size: 1.02rem; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player .trk.sel b { color: var(--paper); }
+.player .trk small { font: 400 .74rem/1.2 var(--mono); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .player .endcard { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; gap: 1rem; background: rgba(4, 4, 6, .82); backdrop-filter: blur(14px); opacity: 0; pointer-events: none; transition: opacity .6s; }
 .player.ending .endcard { opacity: 1; pointer-events: auto; }
 .player .endcard small { font: 500 .8rem/1 var(--disp); letter-spacing: .24em; text-transform: uppercase; color: var(--tint); }

@@ -24,8 +24,9 @@ the video. Disc images (`.iso`) open in your own player. The player remembers wh
 detail screen), counts 90% as watched, offers the next episode at the end, and reports real progress to Trakt.
 
 Keys: Space or Enter pause, Left and Right 10 s, Page Up and Down 30 s, Up and Down volume, Home from the start,
-S subtitles, A soundtrack, M mute, F full screen, O open in your own player, Esc back. Controller: A pause,
-B back, bumpers 30 s.
+S or A the audio and subtitle menu (opens on Subtitles or Audio; Enter picks, Esc closes), M mute, F full
+screen, O open in your own player, Esc back. Controller: A pause, B back, bumpers 30 s; in the menu the D-pad
+moves, A picks and B closes. The subtitle button on the control bar opens the menu too.
 
 How it's layered: mpv plays in a borderless window kept exactly behind the Projector window, which turns
 see-through while a film plays, so the controls float over the picture. (A video window inside the Projector

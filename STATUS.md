@@ -34,8 +34,12 @@ finished or a new one comes up.
     app window, which turns transparent while playing (a child window under WebView2 can't show through).
   - If the DLL is missing, it falls back to WebView2 video, which has no AC3/E-AC3 sound.
   - Or the user's own player, followed by a "Finished it?" prompt.
-  - Resume, 90% counts as watched, next-episode card, sidecar and embedded subtitles. **S** cycles the
-    subtitles and **A** the audio tracks.
+  - Resume, 90% counts as watched, next-episode card, sidecar and embedded subtitles.
+  - Audio and subtitle menu: a dim panel over the picture with two columns, Audio and Subtitles (with Off).
+    Rows show language, title, codec and channels (5.1, Stereo); the current pick has a lit dot. **S** opens
+    it on Subtitles, **A** on Audio, as does the subtitle button; Enter or a click picks at once (no reload),
+    Esc closes. While it is open no key reaches seek or volume. The WebView2 fallback lists subtitles; its
+    Audio column says only the main soundtrack plays there.
 
 ### Tested
 
@@ -64,6 +68,13 @@ title, year and id; the current match is marked; a series searches series; keybo
 controller. In the built app on throwaway data: no key gives the Booth pointer, a bad key shows "TMDB rejected
 the key" in the search room, an unknown title is refused. `cargo test` covers a fixed match surviving a rescan.
 
+The audio and subtitle menu, in the built app with mpv on a throwaway library (a file with an AAC mono and an
+AC3 5.1 soundtrack, two embedded SRT subtitles and an `.en.srt` beside it), 15 checks: S and A open on the right
+column at the current pick; picking changes mpv's `sid` and `aid` (`sub-text` and the audio codec and channel
+count follow); arrows in the menu leave time and volume alone; Esc closes and stays in the player; Space still
+pauses; the control-bar button opens it; a simulated controller (D-pad, A, B). The same 15 pass with Motion off.
+The WebView2 fallback, in Edge on the demo: subtitles list and switch, Audio shows its note, Esc closes.
+
 The package: a fresh `pack.ps1 -Zip` gives the exe and DLL side by side; the unzipped copy, run with
 `PROJECTOR_DATA` on a throwaway folder and a one-film test library, played with mpv (`engine: mpv` in
 `diag.txt`) and fell back to WebView2 once the DLL was removed; packing without `vendor/libmpv-2.dll` stops with
@@ -76,7 +87,9 @@ live Trakt account, flicker when switching between apps. For the lens cut and th
 controller (only a simulated one), the built app (only a browser), and the directory staying shut while the
 player is open (guarded in code; the browser demo can't run the player). For the package: a PC that has never
 had the app or Rust, and Windows 10 without WebView2. For Fix match: a live TMDB search and apply (no TMDB key
-was at hand), so new art, text and ids after a restart are checked only in code and the demo.
+was at hand), so new art, text and ids after a restart are checked only in code and the demo. For the track
+menu: hearing the switch (checked through mpv's reported track, not by ear), a real Xbox controller, PGS or ASS
+subtitles, and the WebView2 fallback inside the built app (only in Edge).
 
 ## Roles
 
@@ -88,9 +101,7 @@ was at hand), so new art, text and ids after a restart are checked only in code 
 
 None of these is started.
 
-1. **Audio and subtitle menu** in the player, replacing the S/A cycling with a proper list. Build: hoseinnp.
-   Look: idinkhosravian.
-2. **Real era covers** for the load sequence. idinkhosravian picks the style and the image source; hoseinnp wires
+1. **Real era covers** for the load sequence. idinkhosravian picks the style and the image source; hoseinnp wires
    them in.
 
 Later, from the original plan:
