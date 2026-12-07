@@ -8,7 +8,9 @@ Browse an offline film and series library and play it in your own player.
 11 has; on Windows 10 install the Evergreen WebView2 Runtime from Microsoft first.
 
 First run opens on **Booth**. Add your library folders there; it scans them, reads Kodi NFO files and artwork
-already in the folders, and can fetch the rest from TMDB with your own key. After that the app opens on
+already in the folders, and can fetch the rest from TMDB with your own key. An OMDb key (free at omdbapi.com) adds
+IMDb, Rotten Tomatoes and Metacritic scores to the detail screen; Fetch details gets them, and they are kept
+for offline use. After that the app opens on
 **Continue** if something is in progress, otherwise **Movies**. Esc from a root room (Y / Start on a controller)
 opens the theater directory to switch rooms.
 
@@ -90,6 +92,7 @@ If the project sits in a very long folder path, MSVC fails with `LNK1104`. Set a
 Test runs: `PROJECTOR_DATA=<folder>` keeps settings and the library in that folder instead of yours, and
 `PROJECTOR_QUERY=play=0&diag=1` plays the first title on start and writes what the player saw to
 `<folder>/diag.txt` (`diag=end` plays straight through instead of seeking and pausing).
+`PROJECTOR_OMDB_URL=<url>` sends OMDb lookups to a local stand-in server instead of omdbapi.com.
 
 `ui/` also runs in a browser (`python -m http.server` in `ui/`) on a built-in demo library, for design work.
 URL options: `?room=movies|tv|moods|eras|continue|surprise|booth|detail`, `&item=<index>`, `&chip=<n>`, `&play=<index>`.
@@ -98,6 +101,7 @@ URL options: `?room=movies|tv|moods|eras|continue|surprise|booth|detail`, `&item
 
 - `src-tauri/src/library.rs`: folder scan, name parsing, NFO and artwork, tests (`cargo test`)
 - `src-tauri/src/tmdb.rs`: details and artwork from TMDB, saved for offline use
+- `src-tauri/src/omdb.rs`: IMDb, Rotten Tomatoes and Metacritic scores from OMDb, saved on the item
 - `src-tauri/src/mpv.rs`: libmpv, loaded at run time, and the video window behind the app
 - `src-tauri/src/trakt.rs`: Trakt sign-in, sync, ratings and "watching now" (`cargo test` covers the merge)
 - `src-tauri/src/main.rs`: settings, library file, play and the "player closed" event

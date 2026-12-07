@@ -57,6 +57,11 @@ pub struct Item {
     pub source: String,
     pub resume: u64,
     pub length: u64,
+    /// OMDb scores as OMDb prints them ("7.8", "92%", "74"); empty when OMDb has none
+    pub imdb_rating: String,
+    pub rt_rating: String,
+    pub mc_rating: String,
+    pub omdb_tried: bool,
 }
 
 const VIDEO: &[&str] = &[
@@ -400,6 +405,13 @@ pub fn scan(roots: &[String], old: &[Item]) -> Vec<Item> {
             if it.runtime == 0 {
                 it.runtime = p.runtime;
             }
+            // scores belong to the title OMDb matched: kept unless the NFO now names another one
+            if it.imdb_id == p.imdb_id {
+                it.imdb_rating = p.imdb_rating.clone();
+                it.rt_rating = p.rt_rating.clone();
+                it.mc_rating = p.mc_rating.clone();
+                it.omdb_tried = p.omdb_tried;
+            }
             if p.source == "fixed" {
                 // a match picked by hand on the fix-match screen wins over NFO files and local art
                 let eps = std::mem::take(&mut it.episodes);
@@ -554,6 +566,18 @@ mod tests {
         let heat = again.iter().find(|i| i.tmdb_id == "5643").expect("fixed heat");
         assert_eq!((heat.year, heat.poster.as_str(), heat.genres.len()), (1986, "art/x-5643-poster.jpg", 1));
         assert!(heat.path.ends_with("Heat (1995).mkv"));
+        // OMDb scores survive a rescan
+        let mut old = items.clone();
+        let a = old.iter_mut().find(|i| i.title == "Alien").unwrap();
+        (a.imdb_rating, a.rt_rating, a.omdb_tried) = ("8.5".into(), "93%".into(), true);
+        let alien = scan(&roots, &old).into_iter().find(|i| i.title == "Alien").unwrap();
+        assert_eq!((alien.imdb_rating.as_str(), alien.rt_rating.as_str(), alien.omdb_tried), ("8.5", "93%", true));
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn old_library_without_scores_loads() {
+        let v: Vec<Item> = serde_json::from_str(r#"[{"id":"m1","kind":"movie","title":"Heat","year":1995,"rating":7.9,"imdbId":"tt0113277","tmdbTried":true}]"#).unwrap();
+        assert_eq!((v[0].title.as_str(), v[0].imdb_rating.as_str(), v[0].omdb_tried), ("Heat", "", false));
     }
 }

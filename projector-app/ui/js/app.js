@@ -557,7 +557,7 @@ room('detail', {
     const seasons = show ? [...new Set(it.episodes.map(e => e.season))].sort((a, b) => a - b) : [];
     $('.body', this.el).innerHTML = `<div class="col"><div class="kicker"><i></i>${show ? 'Series' : 'Film'} · ${esc(f.name)}</div>${badge(it)}
       <h1 class="t-${f.type}${long(it.title)}">${esc(it.title)}</h1>${it.tagline ? `<p class="tag">${esc(it.tagline)}</p>` : ''}
-      <div class="meta">${[it.year, !show && runtime(it.runtime), it.rating && '★ ' + it.rating.toFixed(1), it.mpaa, it.resolution, show && `${it.episodes.length} episodes`, onWatchlist(it) && 'On your watchlist'].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div>
+      <div class="meta">${[it.year, !show && runtime(it.runtime), it.rating && '★ ' + it.rating.toFixed(1), it.mpaa, it.resolution, show && `${it.episodes.length} episodes`, onWatchlist(it) && 'On your watchlist'].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}${[['IMDb', it.imdbRating], ['RT', it.rtRating], ['MC', it.mcRating]].filter(x => x[1]).map(([k, v]) => `<span class="score"><small>${k}</small>${esc(v)}</span>`).join('')}</div>
       ${it.plot ? `<p class="plot">${esc(it.plot)}</p>` : ''}
       ${people.length ? `<dl class="people">${people.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
       <div class="acts"><button class="btn play" data-a="play">${ICON.play}${show && n ? 'Play ' + epCode(n) : it.resume > 30 ? `Resume <small>${clock(it.resume)}</small>` : 'Play'}</button>
@@ -745,8 +745,9 @@ room('booth', {
         <section class="panel"><h3>Reels · library folders</h3><div class="folders"></div>
           <div class="row"><button class="btn small" data-a="add">Add folder</button><button class="btn small play" data-a="scan">Scan library</button></div><div class="status scanst"></div></section>
         <section class="panel"><h3>Lens · details</h3>
-          <p class="note">Projector reads Kodi NFO files and the artwork already in your folders. For everything else it can ask TMDB with your own free API key. Posters and backdrops are saved locally, so they still show offline.</p>
+          <p class="note">Projector reads Kodi NFO files and the artwork already in your folders. For everything else it can ask TMDB with your own free API key. Critics' scores come from OMDb, with your own free key from omdbapi.com. Posters, backdrops and scores are saved locally, so they still show offline.</p>
           <div class="field"><label for="tmdb">TMDB API key or read access token</label><input id="tmdb" type="password" spellcheck="false" autocomplete="off" placeholder="Paste your key"></div>
+          <div class="field"><label for="omdb">OMDb API key</label><input id="omdb" type="password" spellcheck="false" autocomplete="off" placeholder="Paste your key"></div>
           <div class="row"><button class="btn small play" data-a="fetch" data-after-input>Fetch details</button></div><div class="meter"><i></i></div><div class="status metast"></div></section>
         <section class="panel"><h3>Trakt · sync</h3><div class="tk"></div><div class="status tkst"></div></section>
         <section class="panel"><h3>Switches</h3>${SWITCHES.map(([k, n, d]) => `<button class="switch" role="switch" data-s="${k}"><span class="tog"></span><span><b>${n}</b><small>${d}</small></span></button>`).join('')}<div class="stats"></div></section>
@@ -763,6 +764,7 @@ room('booth', {
       else if (b.dataset.s) this.toggle(b.dataset.s);
     });
     $('#tmdb', this.el).addEventListener('change', e => this.save({ tmdbKey: e.target.value.trim() }));
+    $('#omdb', this.el).addEventListener('change', e => this.save({ omdbKey: e.target.value.trim() }));
     this.el.addEventListener('change', e => { const k = { tkid: 'traktId', tksec: 'traktSecret' }[e.target.id]; if (k) this.save({ [k]: e.target.value.trim() }); });
     on('trakt-auth', async p => {
       this.code = null;
@@ -783,6 +785,7 @@ room('booth', {
     $('.folders', this.el).innerHTML = s.roots.length ? s.roots.map((r, j) => `<div class="folder"><span title="${esc(r)}">${esc(r)}</span><button class="rm" data-rm="${j}" aria-label="Remove ${esc(r)}">✕</button></div>`).join('')
       : '<p class="note">No folders yet. Add the drives or folders that hold your films and series. Kodi-style folders work as they are.</p>';
     $('#tmdb', this.el).value = s.tmdbKey || '';
+    $('#omdb', this.el).value = s.omdbKey || '';
     $$('.switch', this.el).forEach(b => b.setAttribute('aria-checked', String(!!s[b.dataset.s])));
     const eps = shows().reduce((n, i) => n + i.episodes.length, 0);
     this.renderTrakt();
@@ -848,16 +851,18 @@ room('booth', {
     try {
       L = await api.scan(); dirtyAll(); this.render();
       st.textContent = `Found ${films().length} films and ${shows().length} series.`; SFX.done();
-      if (L.settings.tmdbKey && L.items.some(i => !i.tmdbTried)) this.fetch();
+      if (L.settings.tmdbKey && L.items.some(i => !i.tmdbTried) || L.settings.omdbKey && L.items.some(i => !i.omdbTried)) this.fetch();
     } catch (e) { st.textContent = String(e); SFX.error(); }
   },
   async fetch() {
     const st = $('.metast', this.el);
-    if (!L.settings.tmdbKey) { st.textContent = 'Paste a TMDB key first. It is free at themoviedb.org under Settings, API.'; $('#tmdb', this.el).focus(); return; }
+    if (!L.settings.tmdbKey && !L.settings.omdbKey) { st.textContent = 'Paste a TMDB key first. It is free at themoviedb.org under Settings, API.'; $('#tmdb', this.el).focus(); return; }
     if (this.fetching) return;
-    this.fetching = true; st.textContent = 'Asking TMDB…';
-    try { await api.fetchMeta(); L = await api.state(); dirtyAll(); this.render(); SFX.done(); }
+    this.fetching = true; st.textContent = L.settings.tmdbKey ? 'Asking TMDB…' : 'Asking OMDb…';
+    try { await api.fetchMeta(); SFX.done(); }
     catch (e) { st.textContent = String(e); SFX.error(); }
+    // whatever arrived before a stop (a bad OMDb key, the daily limit) still shows
+    try { L = await api.state(); dirtyAll(); this.render(); } catch {}
     this.fetching = false;
   },
 });
