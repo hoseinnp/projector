@@ -296,7 +296,7 @@ fn tracks(l: &Lib, h: Handle) -> Value {
     (0..n)
         .map(|i| {
             let g = |k: &str| get(l, h, &format!("track-list/{i}/{k}")).unwrap_or_default();
-            json!({ "type": g("type"), "id": g("id"), "lang": g("lang"), "title": g("title"), "codec": g("codec"), "external": g("external") == "yes", "selected": g("selected") == "yes" })
+            json!({ "type": g("type"), "id": g("id"), "lang": g("lang"), "title": g("title"), "codec": g("codec"), "external": g("external") == "yes", "selected": g("selected") == "yes", "channels": g("demux-channel-count").parse::<u32>().unwrap_or(0) })
         })
         .collect()
 }
