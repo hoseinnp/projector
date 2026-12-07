@@ -3,10 +3,11 @@
 A Windows app for browsing an offline film and series library and playing it in your own player. It is built to
 feel like walking into a cinema, not scrolling a web page.
 
-- **Lobby.** A dark row of doorways over a field of light: Movies, TV, Moods, Eras and years, Continue, Surprise me
-  and the Booth. The chosen one is lit.
-- **Rooms.** Each doorway leads to a full-screen room, entered with a lens cut (a push-in through a soft black beat)
-  and tinted by the mood and era of the title in focus.
+- **Straight into the cinema.** Opens on Continue if something is in progress, otherwise Movies (Booth on first
+  run). Esc from a root room (Y / Start on a controller) opens a theater directory: a program board over a soft
+  light field for Movies, TV, Moods, Eras and years, Continue, Surprise me and the Booth.
+- **Rooms.** Full-screen rooms, entered with a lens cut (a push-in through a soft black beat) and tinted by the
+  mood and era of the title in focus.
 - **Era load sequence.** Pressing Play pulls the title's box from a shelf of its era: film reel, VHS, LaserDisc,
   DVD, Blu-ray or 4K. The media goes into the machine, the camera flies into the screen, and your player opens the
   file.
