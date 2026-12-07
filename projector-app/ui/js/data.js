@@ -66,11 +66,14 @@ function demoState() {
     const it = { ...s, id: id(), cast: [], tagline: '', poster: '', fanart: '', path: '', resolution: '1080p', state: 'unwatched', lastPlayed: 0, added: 1700000500 - k, mpaa: '', episodes: [] };
     s.seasons.forEach((count, si) => { for (let e = 1; e <= count; e++) it.episodes.push({ id: id(), season: si + 1, episode: e, title: '', path: '', size: 0, state: k === 1 && si === 0 && e < 6 ? 'watched' : 'unwatched', lastPlayed: k === 1 && e === 5 && si === 0 ? 1700001000 : 0 }); });
     if (k === 1) it.state = 'started', it.lastPlayed = 1700001000;
+    // the demo's empty seats: a gap in Twin Peaks, and Severance's next season announced
+    if (k === 0) { it.episodes = it.episodes.filter(e => !(e.season === 1 && e.episode === 3)); it.absent = [{ season: 1, episode: 3, title: '', aired: '1990-04-19', upcoming: false }]; }
+    if (k === 3) it.absent = [1, 2, 3].map(e => ({ season: 3, episode: e, title: '', aired: e === 1 ? '2031-01-17' : '', upcoming: true }));
     items.push(it);
   });
   // demo Trakt account, so the watchlist shelf and ratings can be seen in a browser
   const trakt = { user: 'demo', lastSync: 1700002000, watchlist: ['d3', 'd12', 'd27', 'd33', 'd36'], ratings: { d6: 9 }, pending: 0 };
-  return { settings: { roots: ['C:\\Films', 'D:\\Series'], tmdbKey: '', omdbKey: '', aiKey: '', aiUrl: 'https://api.openai.com/v1', aiModel: 'gpt-4.1-mini', laserdisc: true, sound: true, motion: true, traktId: '', traktSecret: '', inAppPlayer: true }, items, artDir: '', trakt };
+  return { settings: { roots: ['C:\\Films', 'D:\\Series'], tmdbKey: '', omdbKey: '', aiKey: '', aiUrl: 'https://api.openai.com/v1', aiModel: 'gpt-4.1-mini', laserdisc: true, sound: true, motion: true, traktId: '', traktSecret: '', inAppPlayer: true, spoilerBlur: true }, items, artDir: '', trakt };
 }
 
 let demo = null;

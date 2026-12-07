@@ -22,6 +22,50 @@ pub struct Episode {
     /// where the built-in player stopped, and the file's length, in seconds
     pub resume: u64,
     pub length: u64,
+    /// the episode's still (a `-thumb` image beside it, or TMDB's), its synopsis and first air date (YYYY-MM-DD)
+    pub still: String,
+    pub plot: String,
+    pub aired: String,
+}
+
+/// An episode TMDB lists that is not on disk: missing, or upcoming when it has not aired yet.
+#[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Absent {
+    pub season: u32,
+    pub episode: u32,
+    pub title: String,
+    pub aired: String,
+    /// worked out when the library is sent to the screen, so it follows the calendar
+    pub upcoming: bool,
+}
+
+/// Every TMDB episode of the fetched seasons that has no file, in order.
+pub fn gaps(guide: &[Absent], eps: &[Episode]) -> Vec<Absent> {
+    let mut v: Vec<Absent> = guide.iter().filter(|g| !eps.iter().any(|e| e.season == g.season && e.episode == g.episode)).cloned().collect();
+    v.sort_by_key(|a| (a.season, a.episode));
+    v.dedup_by_key(|a| (a.season, a.episode));
+    v
+}
+
+/// Not aired yet: a date after today, or no date announced.
+pub fn upcoming(aired: &str, today: &str) -> bool {
+    aired.is_empty() || aired > today
+}
+
+/// Today's date as YYYY-MM-DD (UTC), from the clock in seconds.
+pub fn date_of(secs: u64) -> String {
+    // days to civil date (Howard Hinnant's algorithm)
+    let z = (secs / 86400) as i64 + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
+    format!("{y:04}-{m:02}-{d:02}")
 }
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
@@ -62,6 +106,9 @@ pub struct Item {
     pub rt_rating: String,
     pub mc_rating: String,
     pub omdb_tried: bool,
+    /// series: TMDB episodes not on disk, and when the season lists were last fetched
+    pub absent: Vec<Absent>,
+    pub guide_at: u64,
 }
 
 const VIDEO: &[&str] = &[
@@ -315,7 +362,9 @@ pub fn scan(roots: &[String], old: &[Item]) -> Vec<Item> {
             if show.resolution.is_empty() {
                 show.resolution = resolution(&fname);
             }
+            let thumb = |ext: &str| dir.join(format!("{stem}-thumb.{ext}"));
             show.episodes.push(Episode {
+                still: ["jpg", "png"].iter().map(|x| thumb(x)).find(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
                 id: id_of(&v.path.to_string_lossy()),
                 season: s,
                 episode: e,
@@ -424,6 +473,9 @@ pub fn scan(roots: &[String], old: &[Item]) -> Vec<Item> {
                 }
                 it.source = "tmdb".into();
             }
+            // an episode that turned up on disk is no longer missing
+            it.absent = gaps(&p.absent, &it.episodes);
+            it.guide_at = p.guide_at;
             let eps: HashMap<&str, &Episode> = p.episodes.iter().map(|e| (e.id.as_str(), e)).collect();
             for e in it.episodes.iter_mut() {
                 if let Some(pe) = eps.get(e.id.as_str()) {
@@ -433,6 +485,11 @@ pub fn scan(roots: &[String], old: &[Item]) -> Vec<Item> {
                     e.length = pe.length;
                     if e.title.is_empty() || p.source == "fixed" {
                         e.title = pe.title.clone();
+                    }
+                    for (a, b) in [(&mut e.still, &pe.still), (&mut e.plot, &pe.plot), (&mut e.aired, &pe.aired)] {
+                        if a.is_empty() {
+                            *a = b.clone();
+                        }
                     }
                 }
             }
@@ -566,6 +623,14 @@ mod tests {
         let heat = again.iter().find(|i| i.tmdb_id == "5643").expect("fixed heat");
         assert_eq!((heat.year, heat.poster.as_str(), heat.genres.len()), (1986, "art/x-5643-poster.jpg", 1));
         assert!(heat.path.ends_with("Heat (1995).mkv"));
+        // a -thumb image beside an episode is its still; an absent episode that is now on disk drops off the list
+        mk("Series/Chernobyl/Season 1/Chernobyl.S01E01-thumb.jpg");
+        let mut old = items.clone();
+        let c = old.iter_mut().find(|i| i.kind == "show").unwrap();
+        c.absent = vec![Absent { season: 1, episode: 2, ..Default::default() }, Absent { season: 1, episode: 3, ..Default::default() }];
+        let ch = scan(&roots, &old).into_iter().find(|i| i.kind == "show").unwrap();
+        assert!(ch.episodes.iter().find(|e| e.episode == 1).unwrap().still.ends_with("S01E01-thumb.jpg"));
+        assert_eq!(ch.absent.iter().map(|a| a.episode).collect::<Vec<_>>(), vec![3]);
         // OMDb scores survive a rescan
         let mut old = items.clone();
         let a = old.iter_mut().find(|i| i.title == "Alien").unwrap();
@@ -573,6 +638,31 @@ mod tests {
         let alien = scan(&roots, &old).into_iter().find(|i| i.title == "Alien").unwrap();
         assert_eq!((alien.imdb_rating.as_str(), alien.rt_rating.as_str(), alien.omdb_tried), ("8.5", "93%", true));
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn missing_and_upcoming() {
+        let ep = |s, e| Episode { season: s, episode: e, ..Default::default() };
+        let g = |s, e, aired: &str| Absent { season: s, episode: e, title: format!("E{e}"), aired: aired.into(), upcoming: false };
+        let guide = vec![g(1, 3, "2020-01-15"), g(1, 1, "2020-01-01"), g(1, 2, "2020-01-08"), g(2, 1, "2031-05-01"), g(2, 2, ""), g(1, 2, "2020-01-08")];
+        let got: Vec<(u32, u32)> = gaps(&guide, &[ep(1, 1), ep(1, 3)]).iter().map(|a| (a.season, a.episode)).collect();
+        assert_eq!(got, vec![(1, 2), (2, 1), (2, 2)]);
+        assert!(gaps(&guide, &[ep(1, 1), ep(1, 2), ep(1, 3), ep(2, 1), ep(2, 2)]).is_empty());
+        assert!(!upcoming("2020-01-08", "2026-12-07"));
+        assert!(!upcoming("2026-12-07", "2026-12-07")); // airs today: out, so missing
+        assert!(upcoming("2026-12-08", "2026-12-07"));
+        assert!(upcoming("", "2026-12-07"));
+        assert_eq!(date_of(0), "1970-01-01");
+        assert_eq!(date_of(951_782_400), "2000-02-29");
+        assert_eq!(date_of(1_796_601_600), "2026-12-07");
+    }
+
+    #[test]
+    fn old_library_without_episode_fields_loads() {
+        let v: Vec<Item> = serde_json::from_str(r#"[{"id":"s1","kind":"show","title":"Twin Peaks","episodes":[{"id":"e1","season":1,"episode":1,"state":"watched"}]}]"#).unwrap();
+        assert_eq!((v[0].episodes[0].still.as_str(), v[0].absent.len(), v[0].guide_at), ("", 0, 0));
+        let s: crate::Settings = serde_json::from_str(r#"{"roots":[],"sound":false}"#).unwrap();
+        assert!(s.spoiler_blur, "spoiler blur is on unless switched off");
     }
 
     #[test]

@@ -545,7 +545,7 @@ room('detail', {
   enter(arg, back) {
     const it = byId(arg?.id) || arg || L.items[0];
     if (!it) return;
-    if (!back || this.dirty || this.it !== it) { if (this.it !== it) this.season = null; this.it = it; this.render(); }
+    if (!back || this.dirty || this.it !== it) { if (this.it !== it) { this.season = null; this.peek = false; this.seen = new Set(); } this.it = it; this.render(); }
   },
   shown() { if (!this.el.contains(document.activeElement)) $('.btn.play', this.el)?.focus({ preventScroll: true }); },
   render() {
@@ -556,7 +556,7 @@ room('detail', {
     backdrop($('.bg', this.el), it);
     const people = [['Director', it.director], ['With', (it.cast || []).slice(0, 5).join(', ')], ['Studio', it.studio]].filter(p => p[1]);
     if (show && this.season == null) this.season = n ? n.season : it.episodes[0]?.season || 1;
-    const seasons = show ? [...new Set(it.episodes.map(e => e.season))].sort((a, b) => a - b) : [];
+    const seasons = show ? [...new Set([...it.episodes, ...(it.absent || [])].map(e => e.season))].sort((a, b) => a - b) : [];
     $('.body', this.el).innerHTML = `<div class="col"><div class="kicker"><i></i>${show ? 'Series' : 'Film'} · ${esc(f.name)}</div>${badge(it)}
       <h1 class="t-${f.type}${long(it.title)}">${esc(it.title)}</h1>${it.tagline ? `<p class="tag">${esc(it.tagline)}</p>` : ''}
       <div class="meta">${[it.year, !show && runtime(it.runtime), it.rating && '★ ' + it.rating.toFixed(1), it.mpaa, it.resolution, show && `${it.episodes.length} episodes`, onWatchlist(it) && 'On your watchlist'].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}${[['IMDb', it.imdbRating], ['RT', it.rtRating], ['MC', it.mcRating]].filter(x => x[1]).map(([k, v]) => `<span class="score"><small>${k}</small>${esc(v)}</span>`).join('')}</div>
@@ -565,7 +565,7 @@ room('detail', {
       <div class="acts"><button class="btn play" data-a="play">${ICON.play}${show && n ? 'Play ' + epCode(n) : it.resume > 30 ? `Resume <small>${clock(it.resume)}</small>` : 'Play'}</button>
         ${show ? '' : `<button class="btn" data-a="watch">${it.state === 'watched' ? 'Mark unwatched' : 'Mark watched'}</button>`}
         <button class="btn" data-a="folder">Show in folder</button><button class="btn" data-a="fix">Fix match</button></div>${L.trakt.user ? rateHTML(L.trakt.ratings[it.id] || 0) : ''}</div>
-      ${show ? `<div class="eps"><div class="seasons">${seasons.map(s => `<button class="chip${s === this.season ? ' sel' : ''}" data-s="${s}">${s === 0 ? 'Specials' : 'Season ' + s}</button>`).join('')}</div><div class="list">${it.episodes.filter(e => e.season === this.season).sort((a, b) => a.episode - b.episode).map(e => `<button class="ep ${e.state}${n && e.id === n.id ? ' next' : ''}" data-e="${e.id}"><code>${epCode(e)}</code><span>${esc(e.title || 'Episode ' + e.episode)}</span><em>${e.state === 'watched' ? '✓' : e.state === 'started' ? '◐' : ''}</em></button>`).join('')}</div></div>`
+      ${show ? this.seasonHTML(it, seasons, n)
         : `<div class="poster">${posterHTML(it, false)}</div>`}`;
     const body = $('.body', this.el);
     reveal($('.col', body), '1rem');
@@ -576,9 +576,27 @@ room('detail', {
       else if (b.dataset.a === 'folder') api.reveal(it.path || it.folder).catch(e => toast(String(e)));
       else if (b.dataset.a === 'fix') { if (L.settings.tmdbKey) go('match', it); else { SFX.error(); toast('Add a TMDB key in the Booth to fix matches.'); } }
       else if (b.dataset.r) this.rate(it, +b.dataset.r);
+      else if (b.dataset.a === 'peek') { this.peek = !this.peek; SFX.detent(); this.render(); $('[data-a="peek"]', this.el)?.focus({ preventScroll: true }); }
       else if (b.dataset.s) { this.season = +b.dataset.s; SFX.detent(); this.render(); $(`.chip[data-s="${b.dataset.s}"]`, this.el).focus({ preventScroll: true }); }
-      else if (b.dataset.e) playItem(it, it.episodes.find(x => x.id === b.dataset.e));
+      else if (b.dataset.e) { this.seen.add(b.dataset.e); playItem(it, it.episodes.find(x => x.id === b.dataset.e)); }
     };
+  },
+  // one season: episodes on disk (stills and synopses blurred until watched, unless shown), then the empty seats
+  seasonHTML(it, seasons, n) {
+    const rows = [...it.episodes.filter(e => e.season === this.season).map(e => ({ e })), ...(it.absent || []).filter(a => a.season === this.season).map(a => ({ a }))]
+      .sort((x, y) => (x.e || x.a).episode - (y.e || y.a).episode);
+    const stills = it.episodes.some(e => e.still), anySpoil = rows.some(r => r.a ? true : spoils(r.e) && !this.seen.has(r.e.id));
+    const day = d => d ? new Date(d + 'T00:00').toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    const html = rows.map(({ e, a }) => {
+      const x = e || a, hide = !this.peek && (a ? L.settings.spoilerBlur : spoils(e) && !this.seen.has(e.id));
+      const title = esc(hide || !x.title ? 'Episode ' + x.episode : x.title);
+      const still = stills ? `<span class="st">${e?.still ? `<img src="${esc(art(e.still))}" loading="lazy" decoding="async" alt="">` : '<i></i>'}</span>` : '';
+      if (a) return `<div class="ep absent ${a.upcoming ? 'upcoming' : 'missing'}">${still}<span class="tx"><b><code>${epCode(a)}</code>${title}</b><small>${a.upcoming ? (a.aired ? 'Coming ' + day(a.aired) : 'Coming, date not announced') : 'Not in your library'}</small></span><em></em></div>`;
+      const line = hide ? (e.aired ? 'Aired ' + day(e.aired) : '') : e.plot;
+      return `<button class="ep ${e.state}${hide ? ' spoil' : ''}${n && e.id === n.id ? ' next' : ''}" data-e="${e.id}">${still}<span class="tx"><b><code>${epCode(e)}</code>${title}</b>${line ? `<small>${esc(line)}</small>` : ''}</span><em>${e.state === 'watched' ? '✓' : e.state === 'started' ? '◐' : ''}</em></button>`;
+    }).join('');
+    const peek = L.settings.spoilerBlur && (anySpoil || this.peek) ? `<button class="chip peek" data-a="peek" aria-pressed="${!!this.peek}">${this.peek ? 'Hide unwatched' : 'Show unwatched'}</button>` : '';
+    return `<div class="eps"><div class="seasons">${seasons.map(s => `<button class="chip${s === this.season ? ' sel' : ''}" data-s="${s}">${s === 0 ? 'Specials' : 'Season ' + s}</button>`).join('')}${peek}</div><div class="list${stills ? ' stills' : ''}">${html}</div></div>`;
   },
   async mark(it, ep, value) {
     try { await api.watch(it.id, ep?.id, value); } catch (e) { return toast(String(e)); }
@@ -813,11 +831,14 @@ room('surprise', {
 });
 
 // ---------- booth ----------
+// an episode not watched yet keeps its still, title and synopsis back while Spoiler blur is on
+const spoils = e => L.settings.spoilerBlur !== false && e.state !== 'watched';
 const SWITCHES = [
   ['laserdisc', 'LaserDisc era', 'Films from 1980 to 1990 load as LaserDiscs instead of VHS.'],
   ['sound', 'Sound', 'Clicks, machine sounds and room cuts.'],
   ['motion', 'Motion', 'Cinematic cuts and the load sequence. Off means quick fades and straight to play.'],
   ['inAppPlayer', 'Built-in player', 'Plays your films inside Projector and remembers where you stopped. Off opens everything in your own player.'],
+  ['spoilerBlur', 'Spoiler blur', 'Unwatched episodes keep their stills soft and their titles back.'],
 ];
 room('booth', {
   name: 'Booth',
@@ -1231,7 +1252,7 @@ room('player', {
     const { it, ep } = this, eps = ep ? [...it.episodes].sort((a, b) => a.season - b.season || a.episode - b.episode) : [];
     this.next = ep ? eps[eps.indexOf(ep) + 1] : null;
     const card = $('.endcard', this.el), f = FAM[famOf(it)], nx = this.next;
-    card.innerHTML = nx ? `<small>Up next</small><h2 class="t-${f.type}">${epCode(nx)}${nx.title ? ' · ' + esc(nx.title) : ''}</h2><svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle class="run" cx="20" cy="20" r="17"/></svg><div class="acts"><button class="btn play" data-p="next">${ICON.play}Play now</button><button class="btn" data-p="done">Back</button></div>`
+    card.innerHTML = nx ? `<small>Up next</small><h2 class="t-${f.type}">${epCode(nx)}${nx.title && !spoils(nx) ? ' · ' + esc(nx.title) : ''}</h2><svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle class="run" cx="20" cy="20" r="17"/></svg><div class="acts"><button class="btn play" data-p="next">${ICON.play}Play now</button><button class="btn" data-p="done">Back</button></div>`
       : `<small>The end</small><h2 class="t-${f.type}">${esc(it.title)}</h2><p>Marked watched.</p>`;
     this.el.classList.add('ending');
     $('.btn.play', card)?.focus({ preventScroll: true });

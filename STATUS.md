@@ -27,6 +27,18 @@ finished or a new one comes up.
   that can be replaced file for file (its README says how). **Default art, pending idinkhosravian's final pass.**
 - **Library.** Kodi-style folders on several drives, NFO files and local artwork, messy file names cleaned up.
 - **Metadata.** TMDB with the user's own key, cached locally so it shows offline.
+- **Episodes: spoiler blur, missing and upcoming.** A series' season list shows each episode's still (a Kodi
+  `-thumb` image beside the file, or TMDB's, saved locally), title and synopsis. With **Spoiler blur** on (Booth
+  switch, on by default) an episode not watched yet keeps its still soft and dim, shows "Episode N" instead of its
+  title and its air date instead of the synopsis; focus or hover clears the still a little. "Show unwatched" by
+  the season chips reveals the season until you leave the series, and choosing an episode to play reveals that
+  one. Watched episodes are clear. The end card's next episode keeps its title back too. TMDB's season lists
+  (every season, specials only if some are on disk; refreshed weekly by Fetch details) give the empty seats,
+  dim rows that can't be focused or played: an episode that has aired but isn't on disk reads **Not in your
+  library**, one with a later air date or none announced reads **Coming** with the date, or **date not
+  announced**. Today's date decides which, each time the library is shown. A file that turns up drops its row
+  on the next scan. Without TMDB only the files show; blur still follows watched state. Films are unchanged.
+  The Booth's columns were rebalanced to fit the fifth switch.
 - **Search.** `/` from any room (not the player or the load sequence), or Search in the theater directory,
   lens-cuts to a search room: one field, up to 12 library titles with poster, year, kind and plot, and the
   focused one's poster on the right. Enter searches, arrows move, Enter on a title opens its detail, Esc goes
@@ -125,6 +137,17 @@ nonsense queries, and a simulated controller (Y → Search, A, D-pad, B). `cargo
 reading AI replies (unknown and repeated ids, code fences, bare arrays, prose), the catalog cap, and old settings
 without the AI fields.
 
+Episodes, in the packed app on a throwaway `PROJECTOR_DATA` with a series of S01E01 and S01E03 on disk and a local
+stand-in for TMDB (`PROJECTOR_TMDB_URL`): Fetch details saves stills, synopses and air dates, and lists S01E02 as
+missing and S02E01 (2099) and S02E02 (no date) as upcoming, without asking for specials; with E01 watched, E01 is
+clear with its title and synopsis, E02 shows "Not in your library", E03 is blurred with "Episode 3" and its air
+date, Down skips the empty seat; relaunched with no key and TMDB unreachable, after a rescan, all of it stays; a
+library never fetched shows only its files, blurred by watched state. In the browser demo (headless Edge, stand-in
+stills): blur and the lighter focus blur, marking watched clears a row, Show and Hide unwatched, Severance's
+announced season, The Wire's watched and next rows, D-pad and A to play, the Booth switch turning blur off, and
+the five switches fitting. `cargo test` covers gap detection, upcoming against today, the date from the clock,
+a `-thumb` still and a found episode on rescan, and old libraries and settings without the new fields.
+
 ### Not tested yet
 
 A real large library, the Xbox controller inside the player, multiple monitors, resizing the window by hand, a
@@ -139,7 +162,9 @@ from a TMDB library (only stand-in posters in a browser). For OMDb scores: a rea
 against a local stand-in for OMDb, plus the real OMDb with a made-up key), a series lookup in the app (covered
 by a unit test), and the refetch after Fix match (no TMDB key at hand). For search: a real AI provider or local
 model (only the stand-in; how well a real model ranks is untested), a library of hundreds of titles, and typing
-with only a controller (there is no on-screen keyboard).
+with only a controller (there is no on-screen keyboard). For episodes: live TMDB (only the stand-in), real
+stills (stand-in images), a series with dozens of seasons, and episodes TMDB numbers differently from the files
+(absolute numbering, split episodes).
 
 ## Roles
 
@@ -157,7 +182,6 @@ None of these is started.
 Later, from the original plan:
 
 - Fanart.tv logos and clear art, web cover search;
-- spoiler blur on episode stills, missing and upcoming episodes.
 
 ## How we work
 
