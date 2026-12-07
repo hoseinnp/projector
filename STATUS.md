@@ -45,8 +45,9 @@ finished or a new one comes up.
   one. Watched episodes are clear. The end card's next episode keeps its title back too. TMDB's season lists
   (every season, specials only if some are on disk; refreshed weekly by Fetch details) give the empty seats,
   dim rows that can't be focused or played: an episode that has aired but isn't on disk reads **Not in your
-  library**, one with a later air date or none announced reads **Coming** with the date, or **date not
-  announced**. Today's date decides which, each time the library is shown. A file that turns up drops its row
+  library**, one with a later air date reads **Coming** with the date. One with no date reads **Coming** (**date
+  not announced**) only while the series has aired within the last year; for a series that ended long ago it
+  reads **Not in your library**. Today's date decides which, each time the library is shown. A file that turns up drops its row
   on the next scan. Without TMDB only the files show; blur still follows watched state. Films are unchanged.
   The Booth's columns were rebalanced to fit the fifth switch.
 - **Search.** `/` from any room (not the player or the load sequence), or Search in the theater directory,
@@ -170,25 +171,36 @@ controller (A opens it, D-pad, up back to the field, A applies) and Esc. `cargo 
 titles are asked and none without a key, the key-rejected message, the cover path check, the hand cover and logo
 surviving a rescan over `poster.jpg`, and old settings and libraries without the new fields.
 
+#### Live checks
+
+In the packed app on a throwaway `PROJECTOR_DATA`, against real services (14 checks):
+
+- **Search with a real local model** (Ollama, qwen2.5:7b, through its OpenAI-compatible `/v1`, about 2 s a
+  query): "the rainy one with the two sisters" → My Neighbor Totoro first; "a hitman makes a taxi driver take him
+  around LA all night" → Collateral; "detectives and the seven deadly sins" → Se7en; a film not in the library
+  brings back nothing that isn't owned.
+- **Real TMDB with a made-up key:** Fix match says "TMDB rejected the key"; Fetch details with made-up TMDB and
+  Fanart.tv keys reports TMDB first.
+- **Real Fanart.tv with a made-up key:** "Fanart.tv rejected the key"; NFO plots and ids stay.
+- **ASS subtitles in mpv:** an embedded styled ASS track shows as "Spanish · Styled · ASS"; picking it switches
+  mpv to it and the styled line draws on the picture.
+- **Directory over the player:** controller Y and Start during playback leave the player up and the directory
+  shut.
+- **Air dates:** an episode with no air date in a series whose last episode aired more than a year ago was
+  shown as upcoming; it now reads Not in your library. Fixed, and covered by `cargo test`.
+
 ### Not tested yet
 
-A real large library, the Xbox controller inside the player, multiple monitors, resizing the window by hand, a
-live Trakt account, flicker when switching between apps. For the lens cut and the theater directory: a real Xbox
-controller (only a simulated one), the built app (only a browser), and the directory staying shut while the
-player is open (guarded in code; the browser demo can't run the player). For the package: a PC that has never
-had the app or Rust, and Windows 10 without WebView2. For Fix match: a live TMDB search and apply (no TMDB key
-was at hand), so new art, text and ids after a restart are checked only in code and the demo. For the track
-menu: hearing the switch (checked through mpv's reported track, not by ear), a real Xbox controller, PGS or ASS
-subtitles, and the WebView2 fallback inside the built app (only in Edge). For era covers: the built app and real posters
-from a TMDB library (only stand-in posters in a browser). For OMDb scores: a real key (the built app was tested
-against a local stand-in for OMDb, plus the real OMDb with a made-up key), a series lookup in the app (covered
-by a unit test), and the refetch after Fix match (no TMDB key at hand). For search: a real AI provider or local
-model (only the stand-in; how well a real model ranks is untested), a library of hundreds of titles, and typing
-with only a controller (there is no on-screen keyboard). For episodes: live TMDB (only the stand-in), real
-stills (stand-in images), a series with dozens of seasons, and episodes TMDB numbers differently from the files
-(absolute numbering, split episodes). For logos and covers: a real Fanart.tv key and live TMDB images (only
-stand-ins), how real logos of different shapes sit in the title area, and series logos in the app (series
-lookups are covered by code paths and a unit test, not the stand-in).
+- **Needs real keys** (not entered in testing): TMDB fix and fetch, live TMDB images and stills, Find cover from
+  live TMDB, OMDb scores, Fanart.tv logos and clear art, and how real logos of different shapes sit in the title
+  area. The air-date fix in the app with a real ended series.
+- **Needs a person:** hearing the audio switch (checked through mpv's reported track), a real Xbox controller
+  (only a simulated one), PGS subtitles (no way to make a test file), and a live Trakt account.
+- **Needs other hardware or setup:** a real large library (hundreds of titles, dozens of seasons), multiple
+  monitors, resizing the window by hand, flicker when switching apps, a PC that never had the app or Rust,
+  Windows 10 without WebView2, the WebView2 fallback inside the built app.
+- **Edge cases:** episodes TMDB numbers differently from the files (absolute numbering, split episodes), typing a
+  search with only a controller (no on-screen keyboard), a series lookup for OMDb in the app (unit test only).
 
 ## Roles
 

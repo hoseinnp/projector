@@ -48,9 +48,23 @@ pub fn gaps(guide: &[Absent], eps: &[Episode]) -> Vec<Absent> {
     v
 }
 
-/// Not aired yet: a date after today, or no date announced.
-pub fn upcoming(aired: &str, today: &str) -> bool {
-    aired.is_empty() || aired > today
+/// Not aired yet: a date after today. With no date, only while the series is current: its latest known air date
+/// is on or after `year_ago`. TMDB leaves dates off old episodes too, and those are simply not on disk.
+pub fn upcoming(aired: &str, today: &str, latest: &str, year_ago: &str) -> bool {
+    if aired.is_empty() {
+        !latest.is_empty() && latest >= year_ago
+    } else {
+        aired > today
+    }
+}
+
+/// Marks each absent episode upcoming or missing, as of `now` (seconds).
+pub fn classify(it: &mut Item, now: u64) {
+    let (today, year_ago) = (date_of(now), date_of(now.saturating_sub(365 * 86400)));
+    let latest = it.episodes.iter().map(|e| e.aired.as_str()).chain(it.absent.iter().map(|a| a.aired.as_str())).max().unwrap_or("").to_string();
+    for a in it.absent.iter_mut() {
+        a.upcoming = upcoming(&a.aired, &today, &latest, &year_ago);
+    }
 }
 
 /// Today's date as YYYY-MM-DD (UTC), from the clock in seconds.
@@ -670,10 +684,22 @@ mod tests {
         let got: Vec<(u32, u32)> = gaps(&guide, &[ep(1, 1), ep(1, 3)]).iter().map(|a| (a.season, a.episode)).collect();
         assert_eq!(got, vec![(1, 2), (2, 1), (2, 2)]);
         assert!(gaps(&guide, &[ep(1, 1), ep(1, 2), ep(1, 3), ep(2, 1), ep(2, 2)]).is_empty());
-        assert!(!upcoming("2020-01-08", "2026-12-07"));
-        assert!(!upcoming("2026-12-07", "2026-12-07")); // airs today: out, so missing
-        assert!(upcoming("2026-12-08", "2026-12-07"));
-        assert!(upcoming("", "2026-12-07"));
+        let (t, y) = ("2026-12-07", "2025-12-07");
+        assert!(!upcoming("2020-01-08", t, "2020-01-08", y));
+        assert!(!upcoming("2026-12-07", t, "2026-12-07", y)); // airs today: out, so missing
+        assert!(upcoming("2026-12-08", t, "2026-12-08", y));
+        assert!(upcoming("", t, "2026-03-01", y), "no date on a series that aired this year: announced");
+        assert!(upcoming("", t, "2027-02-01", y), "no date, next to a dated future episode: announced");
+        assert!(!upcoming("", t, "1991-06-10", y), "no date on a series that ended long ago: not on disk");
+        assert!(!upcoming("", t, "", y), "no dates known at all: not on disk");
+        // the whole item, as the screen gets it: an old undated special season and a current one
+        let now = 1_796_601_600; // 2026-12-07
+        let mut old = Item { episodes: vec![Episode { aired: "1990-04-08".into(), ..ep(1, 1) }], absent: vec![g(1, 2, ""), g(1, 3, "1990-04-19")], ..Default::default() };
+        classify(&mut old, now);
+        assert_eq!(old.absent.iter().map(|a| a.upcoming).collect::<Vec<_>>(), vec![false, false]);
+        let mut cur = Item { episodes: vec![Episode { aired: "2026-11-30".into(), ..ep(2, 1) }], absent: vec![g(2, 2, "2026-12-14"), g(2, 3, "")], ..Default::default() };
+        classify(&mut cur, now);
+        assert_eq!(cur.absent.iter().map(|a| a.upcoming).collect::<Vec<_>>(), vec![true, true]);
         assert_eq!(date_of(0), "1970-01-01");
         assert_eq!(date_of(951_782_400), "2000-02-29");
         assert_eq!(date_of(1_796_601_600), "2026-12-07");

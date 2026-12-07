@@ -88,10 +88,10 @@ fn allow_dirs(app: &AppHandle, d: &Data) {
 }
 
 fn snapshot(d: &Data) -> Snapshot {
-    let today = library::date_of(now());
     let mut items = d.items.clone();
-    for a in items.iter_mut().flat_map(|i| i.absent.iter_mut()) {
-        a.upcoming = library::upcoming(&a.aired, &today);
+    let t = now();
+    for it in items.iter_mut().filter(|i| !i.absent.is_empty()) {
+        library::classify(it, t);
     }
     Snapshot { settings: d.settings.clone(), items, art_dir: d.dir.join("art").to_string_lossy().into_owned(), trakt: d.trakt.view() }
 }
