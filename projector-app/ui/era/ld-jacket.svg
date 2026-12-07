@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 330" preserveAspectRatio="none">
+  <!-- 12-inch jacket: the faint ring the disc wears into the board, soft corners, gloss -->
+  <defs>
+    <filter id="ring" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="3" seed="3"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -1.6 1.1"/><feComposite in2="SourceGraphic" operator="in"/><feGaussianBlur stdDeviation="1.4"/></filter>
+    <filter id="wear" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".12 .8" numOctaves="2" seed="5"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -3 1.4"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+    <radialGradient id="rub"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="spine" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".4"/><stop offset=".03" stop-color="#000" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="330" height="330" fill="url(#spine)"/>
+  <circle cx="168" cy="186" r="142" fill="none" stroke="#fff" stroke-width="7" opacity=".16" filter="url(#ring)"/>
+  <rect x="1" y="1" width="328" height="328" rx="2" fill="none" stroke="#fff" stroke-width="2" opacity=".75" filter="url(#wear)"/>
+  <circle cx="329" cy="1" r="12" fill="url(#rub)"/><circle cx="329" cy="329" r="12" fill="url(#rub)"/>
+</svg>

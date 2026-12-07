@@ -3,6 +3,7 @@
 // Layered 2.5D: one 1600x900 world moved by a camera transform, with CSS 3D for the box.
 import { ERA, eraOf, sceneSVG, BADGE } from './scenes.js';
 import { FAM, famOf, art, esc, posterHTML, epCode } from './data.js';
+import { front, spine, spineInfo } from './packaging.js';
 import { SFX } from './sound.js';
 
 const el = document.getElementById('load');
@@ -21,29 +22,7 @@ const bt = (x, y, ry = 0, s = 1, rx = 0, z = 0) => `translate3d(${x}px,${y}px,${
 const base = () => Math.max(innerWidth / 1600, innerHeight / 900);
 const camT = c => `scale(${base() * c.z}) translate(${800 - c.x}px,${450 - c.y}px)`;
 
-// ---- the physical things ----
-const SPINE = {
-  film: () => ({ bg: 'linear-gradient(90deg,#4a4a4e,#b4b4b8 35%,#7a7a7e 60%,#3a3a3e)', fg: '#1a1a1c' }),
-  vhs: () => [{ bg: '#0d0d0f', fg: '#f3efe6' }, { bg: '#f1ede4', fg: '#111' }, { bg: '#b8141f', fg: '#fff' }, { bg: '#16306b', fg: '#fff' }, { bg: '#1b1b1d', fg: '#ffd23f' }][Math.floor(Math.random() * 5)],
-  ld: () => [{ bg: '#0c0c0e', fg: '#e8e8f0' }, { bg: '#e9e4d8', fg: '#222' }, { bg: '#3a1020', fg: '#ffd9a0' }][Math.floor(Math.random() * 3)],
-  dvd: () => ({ bg: 'linear-gradient(90deg,#060607,#1a1a1d 50%,#060607)', fg: '#f3efe6' }),
-  br: () => ({ bg: 'linear-gradient(90deg,#123a8a,#2a66d0 50%,#123a8a)', fg: '#fff' }),
-  k: () => ({ bg: 'linear-gradient(90deg,#050506,#18181b 50%,#050506)', fg: '#f3efe6' }),
-};
-function front(era, it) {
-  const cover = r => `<div class="cover" style="inset:${r}">${posterHTML(it, false)}</div>`;
-  switch (era) {
-    case 'film': return `<div class="f" style="border-radius:50%;background:radial-gradient(circle at 38% 32%,#e4e4e8,#8a8a8f 45%,#4a4a4e 75%,#2a2a2e);box-shadow:inset 0 0 0 10px rgba(0,0,0,.25),inset 0 0 0 14px rgba(255,255,255,.18)">
-      <div style="position:absolute;left:50%;top:50%;width:62%;height:62%;margin:-31%;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(0,0,0,.25),0 0 0 6px rgba(255,255,255,.12)"></div>
-      <div style="position:absolute;left:18%;right:18%;top:38%;height:24%;background:#efe6cf;box-shadow:0 2px 6px rgba(0,0,0,.4);padding:8px 10px;font:700 15px/1.1 'Cascadia Mono',monospace;color:#2a2418;text-transform:uppercase;overflow:hidden">${esc(it.title)}<br><span style="font-weight:400;font-size:12px">35MM · ${it.year || ''} · REEL 1</span></div></div>`;
-    case 'vhs': return `<div class="f" style="background:#111;box-shadow:inset 0 0 0 1px rgba(0,0,0,.6)">${cover('0')}<div style="position:absolute;inset:0;box-shadow:inset 0 0 18px rgba(0,0,0,.55);background:linear-gradient(0deg,rgba(0,0,0,.55),transparent 22%)"></div>
-      <div class="band" style="top:auto;bottom:10px;left:10px;right:auto;width:70px;height:30px">${BADGE.vhs}</div><div class="sheen" style="opacity:.5"></div></div>`;
-    case 'ld': return `<div class="f" style="background:#0a0a0c"><div class="band" style="height:40px;background:#050506">${BADGE.ld}</div>${cover('40px 0 0 0')}<div class="sheen" style="opacity:.6"></div></div>`;
-    case 'dvd': return `<div class="f" style="background:#0b0b0d;border-radius:5px"><div class="band" style="height:30px;background:#000">${BADGE.dvd}</div>${cover('30px 7px 7px 7px')}<div class="sheen"></div></div>`;
-    case 'br': return `<div class="f" style="background:linear-gradient(#1f5fd0,#123a8a);border-radius:5px"><div class="band" style="height:26px;background:linear-gradient(90deg,#0a58d0,#1e90ff)">${BADGE.br}</div>${cover('26px 6px 6px 6px')}<div class="sheen"></div></div>`;
-    default: return `<div class="f" style="background:#050506;border-radius:5px"><div class="band" style="height:28px;background:#000;justify-content:flex-start;padding-left:6px">${BADGE.k}</div>${cover('28px 6px 6px 6px')}<div class="sheen"></div></div>`;
-  }
-}
+// ---- the physical things (the box and its spines are in packaging.js) ----
 function media(era, it) {
   const label = `<div style="position:absolute;inset:23%;border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px rgba(0,0,0,.2)">${posterHTML(it, false)}</div><div style="position:absolute;left:50%;top:50%;width:15%;height:15%;margin:-7.5%;border-radius:50%;background:#0a0a0c;box-shadow:0 0 0 5px rgba(255,255,255,.45)"></div>`;
   const disc = (size, bg) => ({ w: size, h: size, html: `<div style="position:absolute;inset:0;border-radius:50%;background:${bg};box-shadow:0 10px 40px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.4)"></div>${label}` });
@@ -79,16 +58,19 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
   const { w, h, d } = E.box, PL = E.shelfY;
   const pic = it.fanart ? `<img class="pic" src="${art(it.fanart)}" alt="">` : it.poster ? `<img class="pic" src="${art(it.poster)}" alt="" style="object-fit:contain;background:#000">` : `<div class="pic" style="position:absolute;inset:0">${posterHTML(it, false)}</div>`;
   const [sx, sy, sw, sh, sr] = E.screen;
-  // spines either side of the chosen one, named after other titles from the same era
+  // spines either side of the chosen one, printed like other titles from the same era
   let spines = '', x = 800 - d / 2 - 4, k = 0;
-  const names = titles.filter(t => t !== it.title);
-  const spine = (x0, i) => { const c = SPINE[era](), hh = era === 'vhs' ? h * (.93 + Math.random() * .07) : h; return `<div class="spine" style="left:${x0}px;top:${PL - hh}px;width:${d}px;height:${hh}px;background:${c.bg};color:${c.fg}${era === 'film' ? ';border-radius:3px' : ''}"><b style="${d < 30 ? 'font-size:10px' : ''}">${esc(names[i % Math.max(1, names.length)] || '')}</b></div>`; };
-  while (x > -80) { x -= d + 4; spines += spine(x, k++); }
+  const sibs = titles.map(t => typeof t === 'string' ? { title: t, acc: '#666' } : t).filter(t => t.title !== it.title);
+  const shelfSpine = (x0, i) => {
+    const s = sibs[i % Math.max(1, sibs.length)] || { title: '', acc: '#666' }, c = spine(era, s, d, i), hh = era === 'vhs' ? h * (.93 + (i * 37 % 8) / 100) : h;
+    return `<div class="spine pk-sp ${era}" style="left:${x0}px;top:${PL - hh}px;width:${d}px;height:${hh}px;${c.style}">${c.html}</div>`;
+  };
+  while (x > -80) { x -= d + 4; spines += shelfSpine(x, k++); }
   x = 800 + d / 2 + 4;
-  while (x < 1680) { spines += spine(x, k++); x += d + 4; }
+  while (x < 1680) { spines += shelfSpine(x, k++); x += d + 4; }
   const m = media(era, it), under = era === 'vhs' || era === 'ld';
   const mediaEl = `<div class="media" style="left:${-m.w / 2}px;top:${-m.h / 2}px;width:${m.w}px;height:${m.h}px">${m.html}</div>`;
-  const sp = SPINE[era]();
+  const sp = spine(era, spineInfo(it), d);
   el.innerHTML = `<div class="world" style="perspective:2400px">
       <div class="scene">${sceneSVG(era)}</div>
       ${era === 'film' ? `<svg class="beam" viewBox="0 0 1600 900" width="1600" height="900"><defs><linearGradient id="bm" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff6e0" stop-opacity=".9"/><stop offset="1" stop-color="#fff6e0" stop-opacity=".15"/></linearGradient><filter id="bmb"><feGaussianBlur stdDeviation="12"/></filter></defs><polygon points="1560,790 1100,160 500,160 500,480" fill="url(#bm)" filter="url(#bmb)"/></svg>` : ''}
@@ -101,7 +83,7 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
       ${under ? mediaEl : ''}
       <div class="box" style="left:${-w / 2}px;top:${-h / 2}px;width:${w}px;height:${h}px">
         <div class="k" style="transform:translateZ(${-d / 2}px) rotateY(180deg)${era === 'film' ? ';border-radius:50%' : ''}"></div>
-        <div class="s" style="width:${d}px;margin-left:${-d / 2}px;transform:rotateY(-90deg) translateZ(${w / 2}px);background:${sp.bg};color:${sp.fg}"><b style="writing-mode:vertical-rl;transform:rotate(180deg);font:700 ${d < 30 ? 11 : 14}px/1 Bahnschrift,sans-serif;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;max-height:88%;overflow:hidden">${esc(it.title)}</b></div>
+        <div class="s pk-sp ${era}" style="width:${d}px;margin-left:${-d / 2}px;transform:rotateY(-90deg) translateZ(${w / 2}px);${sp.style}">${sp.html}</div>
         ${front(era, it).replace('class="f" style="', `class="f" style="transform:translateZ(${d / 2}px);`)}
       </div>
       ${under ? '' : mediaEl}

@@ -103,6 +103,7 @@ URL options: `?room=movies|tv|moods|eras|continue|surprise|booth|detail`, `&item
 - `src-tauri/src/main.rs`: settings, library file, play and the "player closed" event
 - `ui/js/app.js`: rooms, lens cut, theater directory overlay, input (keys, mouse, gamepad)
 - `ui/js/load.js`: the era load sequence
+- `ui/js/packaging.js` and `ui/era/`: each era's box and shelf spines; the drawings in `ui/era/` can be swapped (see its README)
 - `ui/js/scenes.js`: era rooms, era-true badges, Gate logo
 - `ui/js/sound.js`: synthesized sounds
 - `ui/js/data.js`: data access, demo library, genre moods

@@ -2,6 +2,7 @@ import { api, on, art, media, win, inApp, FAM, famOf, MOODS, nextUp, epCode, run
 import { sceneSVG, ERA, eraOf, BADGE, GATE } from './scenes.js';
 import { SFX, unlock, setSound } from './sound.js';
 import { playSequence, loading, skip, cancel } from './load.js';
+import { spineInfo } from './packaging.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -269,7 +270,7 @@ async function playItem(it, ep) {
   if (it.kind === 'show' && !ep) return toast('No episodes found for this series.');
   SFX.select();
   const builtIn = L.settings.inAppPlayer !== false && playable((ep || it).path || '');
-  const same = L.items.filter(x => x.id !== it.id && era(x) === era(it)).map(x => x.title);
+  const same = L.items.filter(x => x.id !== it.id && era(x) === era(it)).map(spineInfo);
   const launch = builtIn ? async () => go('player', { it, ep, path: await api.openInApp(it.id, ep?.id) }) : () => api.play(it.id, ep?.id);
   const r = await playSequence(it, ep, { laserdisc: L.settings.laserdisc, motion: motion(), titles: shuffle(same), launch, ...(builtIn && { note: '', hold: 1400 }) });
   if (r.error) return toast(r.error);

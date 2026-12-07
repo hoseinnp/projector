@@ -19,6 +19,12 @@ finished or a new one comes up.
   `projector-app/dist/Projector/` (`-Zip` adds `dist/Projector.zip`). The DLL comes from `vendor/` and stays out of
   git; without it the script stops before building and points to the README. Not an installer with setup wizard,
   updater or signing.
+- **Era covers.** The load sequence's box reads as the real packaging of its era, printed with the title's own
+  poster: a 35 mm film can with a paper label, a worn card VHS sleeve, a 12-inch LaserDisc jacket with ring wear,
+  a black DVD keep case with its clear sleeve, the blue Blu-ray case and the black 4K UHD case, each with its era
+  badge. Neighbor spines are printed per title (poster strip or a house color, title, year, format mark), so the
+  shelf reads as a row of real cases. The wear, plastic and gloss are original drawings in `projector-app/ui/era/`
+  that can be replaced file for file (its README says how). **Default art, pending idinkhosravian's final pass.**
 - **Library.** Kodi-style folders on several drives, NFO files and local artwork, messy file names cleaned up.
 - **Metadata.** TMDB with the user's own key, cached locally so it shows offline.
 - **Fix match.** A Fix match button on the detail screen opens a search room (films for a film, series for a
@@ -75,6 +81,10 @@ count follow); arrows in the menu leave time and volume alone; Esc closes and st
 pauses; the control-bar button opens it; a simulated controller (D-pad, A, B). The same 15 pass with Motion off.
 The WebView2 fallback, in Edge on the demo: subtitles list and switch, Audio shows its note, Esc closes.
 
+Era covers, in Edge on the demo library with original stand-in posters: stills of the shelf, the box facing you
+and the media coming out for film, VHS, LaserDisc, DVD, Blu-ray and 4K, before and after; titles without a
+poster (generated cover); Motion off still skips straight to play for every era; no page errors.
+
 The package: a fresh `pack.ps1 -Zip` gives the exe and DLL side by side; the unzipped copy, run with
 `PROJECTOR_DATA` on a throwaway folder and a one-film test library, played with mpv (`engine: mpv` in
 `diag.txt`) and fell back to WebView2 once the DLL was removed; packing without `vendor/libmpv-2.dll` stops with
@@ -89,7 +99,8 @@ player is open (guarded in code; the browser demo can't run the player). For the
 had the app or Rust, and Windows 10 without WebView2. For Fix match: a live TMDB search and apply (no TMDB key
 was at hand), so new art, text and ids after a restart are checked only in code and the demo. For the track
 menu: hearing the switch (checked through mpv's reported track, not by ear), a real Xbox controller, PGS or ASS
-subtitles, and the WebView2 fallback inside the built app (only in Edge).
+subtitles, and the WebView2 fallback inside the built app (only in Edge). For era covers: the built app and real posters
+from a TMDB library (only stand-in posters in a browser).
 
 ## Roles
 
@@ -101,8 +112,8 @@ subtitles, and the WebView2 fallback inside the built app (only in Edge).
 
 None of these is started.
 
-1. **Real era covers** for the load sequence. idinkhosravian picks the style and the image source; hoseinnp wires
-   them in.
+1. **Final era art.** idinkhosravian reviews the default packaging and replaces the drawings in
+   `projector-app/ui/era/` if he wants a different look.
 
 Later, from the original plan:
 
