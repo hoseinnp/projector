@@ -31,7 +31,10 @@ finished or a new one comes up.
   saves each title's clear logo and clear art (English first, then textless, then most liked; HD first) beside the
   other art. Films are looked up by TMDB or IMDb id, series by TheTVDB id, which TMDB supplies. The detail screen
   and the browse rooms' hero show the logo in place of the typeset title (alt text keeps the title; if the image
-  fails to load the typeset title comes back); cards stay poster-first. Clear art is cached but not shown yet.
+  fails to load the typeset title comes back); cards stay poster-first. A film's clear art stands in front of the
+  foot of its poster on the detail screen, a quiet second mark (decorative, never focused; if it fails to load it
+  is dropped). Series keep the episode list on that side and don't show it; browse cards, the hero and the load
+  sequence never do.
   **Find cover** on the detail screen (needs a TMDB key, not Fanart.tv) opens a room in the Fix match style: the
   title's own TMDB posters (English and textless, by votes), then the main poster of each search result for the
   query, as a grid with a big preview. Picking one saves it locally and marks it hand-picked: it wins over the
@@ -171,6 +174,12 @@ controller (A opens it, D-pad, up back to the field, A applies) and Esc. `cargo 
 titles are asked and none without a key, the key-rejected message, the cover path check, the hand cover and logo
 surviving a rescan over `poster.jpg`, and old settings and libraries without the new fields.
 
+Clear art on the detail screen, in the browser demo (headless Edge, a stand-in clear art image), 9 checks: a film
+with clear art shows it under the logo-titled detail, decorative and not focusable; logo only or nothing gives
+the detail as before; an image that fails to load is removed and the rest is unchanged; keyboard focus order is
+the same with and without it; a series shows no clear art; browse rooms show none; a simulated controller (D-pad,
+A) still works on the detail; no page errors.
+
 #### Live checks
 
 In the packed app on a throwaway `PROJECTOR_DATA`, against real services (14 checks):
@@ -192,8 +201,8 @@ In the packed app on a throwaway `PROJECTOR_DATA`, against real services (14 che
 ### Not tested yet
 
 - **Needs real keys** (not entered in testing): TMDB fix and fetch, live TMDB images and stills, Find cover from
-  live TMDB, OMDb scores, Fanart.tv logos and clear art, and how real logos of different shapes sit in the title
-  area. The air-date fix in the app with a real ended series.
+  live TMDB, OMDb scores, Fanart.tv logos and clear art, and how real logos and clear art of different shapes sit
+  in the title area and at the poster's foot. The air-date fix in the app with a real ended series.
 - **Needs a person:** hearing the audio switch (checked through mpv's reported track), a real Xbox controller
   (only a simulated one), PGS subtitles (no way to make a test file), and a live Trakt account.
 - **Needs other hardware or setup:** a real large library (hundreds of titles, dozens of seasons), multiple

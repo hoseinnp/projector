@@ -571,9 +571,10 @@ room('detail', {
         ${show ? '' : `<button class="btn" data-a="watch">${it.state === 'watched' ? 'Mark unwatched' : 'Mark watched'}</button>`}
         <button class="btn" data-a="folder">Show in folder</button><button class="btn" data-a="fix">Fix match</button><button class="btn" data-a="cover">Find cover</button></div>${L.trakt.user ? rateHTML(L.trakt.ratings[it.id] || 0) : ''}</div>
       ${show ? this.seasonHTML(it, seasons, n)
-        : `<div class="poster">${posterHTML(it, false)}</div>`}`;
+        : `<div class="poster">${posterHTML(it, false)}</div>${it.clearart ? `<img class="clear" src="${esc(art(it.clearart))}" alt="" decoding="async" onerror="this.remove()">` : ''}`}`;
     const body = $('.body', this.el);
     reveal($('.col', body), '1rem');
+    if (motion()) $('.clear', body)?.animate([{ opacity: 0, transform: 'translateY(.8rem)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 220, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
     body.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.a === 'play') playItem(it);
