@@ -72,10 +72,14 @@ async function lensCut(prev, next, back) {
   }
 }
 
-async function go(id, arg, { back = false } = {}) {
+async function go(id, arg, { back = false, replace = false } = {}) {
   if (busy) return;
   const next = rooms[id], prev = cur;
-  if (prev && !back) hist.push({ id: prev.id, arg: prev.arg, focus: document.activeElement });
+  if (!next) return;
+  if (prev && !back) {
+    if (replace) hist.length = 0;
+    else hist.push({ id: prev.id, arg: prev.arg, focus: document.activeElement });
+  }
   prev?.leave?.();
   next.arg = arg;
   next.enter?.(arg, back);
@@ -104,10 +108,15 @@ async function go(id, arg, { back = false } = {}) {
 }
 function back() {
   if (modal.open) return modal.close();
+  if (dir.open) return dir.hide();
   if (busy) return;
   if (cur.back?.()) return;
   const h = hist.pop();
-  if (!h) return;
+  if (!h) {
+    // root rooms have nowhere to pop to: open the theater directory instead of a lobby room
+    if (cur?.id !== 'player') dir.show();
+    return;
+  }
   SFX.back();
   go(h.id, h.arg, { back: true }).then(() => { if (h.focus?.isConnected && cur.el.contains(h.focus)) h.focus.focus({ preventScroll: true }); });
 }
@@ -124,7 +133,12 @@ document.addEventListener('focusout', e => e.target.classList?.remove('kf'));
 let idleT;
 document.addEventListener('mousemove', e => { if (Math.abs(e.movementX) + Math.abs(e.movementY) < 2) return; setKbd(false); document.body.classList.remove('mouse-idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('mouse-idle'), 3000); });
 document.addEventListener('pointerdown', () => unlock());
-document.addEventListener('wheel', e => { if (!modal.open && !loading()) cur?.wheel?.(Math.sign(e.deltaY || e.deltaX), e); }, { passive: true });
+document.addEventListener('wheel', e => {
+  if (loading() || modal.open) return;
+  const d = Math.sign(e.deltaY || e.deltaX);
+  if (dir.open) return dir.wheel(d);
+  cur?.wheel?.(d, e);
+}, { passive: true });
 
 const focusables = scope => $$('button, input, [tabindex="0"]', scope).filter(e => !e.disabled && e.tabIndex >= 0 && e.getClientRects().length);
 function spatial(dir, scope) {
@@ -148,10 +162,25 @@ function spatial(dir, scope) {
 function act(k) {
   if (loading()) { if (k === 'back') cancel(); else if (k === 'ok' || k === 'alt') skip(); return; }
   if (busy) return;
-  const scope = modal.open ? $('#modal') : cur.el;
-  if (!modal.open && cur.key?.(k)) return;
+  if (modal.open) {
+    const scope = $('#modal');
+    if (k === 'back') return back();
+    if (k === 'ok' || k === 'alt') { const a = document.activeElement; if (scope.contains(a) && a !== scope) a.click(); else spatial('down', scope); return; }
+    if (['left', 'right', 'up', 'down'].includes(k) && spatial(k, scope)) SFX.tick();
+    return;
+  }
+  if (dir.open) {
+    if (k === 'start') return dir.hide();
+    return dir.key(k);
+  }
+  if (k === 'start') {
+    // player keeps Y / Start for waking the OSD; everywhere else opens the directory
+    if (cur?.id === 'player') return cur.key?.(k);
+    return dir.show();
+  }
+  const scope = cur.el;
+  if (cur.key?.(k)) return;
   if (k === 'back') return back();
-  if (k === 'start') return modal.open || go('lobby');
   if (k === 'ok' || k === 'alt') { const a = document.activeElement; if (scope.contains(a) && a !== scope) { a.click(); } else spatial('down', scope); return; }
   if (['left', 'right', 'up', 'down'].includes(k) && spatial(k, scope)) SFX.tick();
 }
@@ -170,7 +199,7 @@ document.addEventListener('keydown', e => {
   setKbd(true);
   act(k);
 });
-// Xbox layout: A ok, B back, X play, Y lobby, bumpers page, Start lobby
+// Xbox layout: A ok, B back, X play, Y directory, bumpers page, Start directory
 const PAD = { 0: 'ok', 1: 'back', 2: 'alt', 3: 'start', 4: 'pgup', 5: 'pgdn', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 let padHeld = {}, padNext = {}, padLoop = false;
 function pollPad(t) {
@@ -255,7 +284,7 @@ async function playItem(it, ep) {
   dirtyAll();
 }
 
-// ---------- lobby: a dark corridor of doorways ----------
+// ---------- theater directory: overlay program board (not a room) ----------
 const STOPS = [
   ['movies', 'Movies', () => `${films().length} films`, 'Every film on your drives'],
   ['tv', 'TV', () => `${shows().length} series`, 'Series, seasons and what comes next'],
@@ -274,19 +303,26 @@ function hue(hex, deg) {
   const [R, G, B] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
   return [R, G, B].map(v => Math.round(clamp(v + m, 0, 1) * 255));
 }
-room('lobby', {
-  name: '', i: 0, feat: null,
+function homeId() {
+  if (!L.settings.roots.length || !L.items.length) return 'booth';
+  if (inProgress().length) return 'continue';
+  return 'movies';
+}
+const dir = {
+  open: false, i: 0, raf: 0, feat: null, ret: null,
   build() {
-    this.el.innerHTML = `<img class="fan" alt=""><img class="fan" alt=""><canvas class="lf"></canvas><div class="vig"></div>
+    const el = frag(`<div id="dir" aria-hidden="true"><canvas class="lf"></canvas><div class="vig"></div>
       <div class="gate-mark">${GATE}</div>
-      <div class="doors">${STOPS.map(([, n], j) => `<button class="door" data-j="${j}" type="button"><span class="glow"></span><span class="name">${n}</span></button>`).join('')}</div>
-      <div class="label"><h2></h2><p></p></div><div class="showing"></div>
-      ${hints([['◀ ▶', 'Choose'], ['Enter', 'Go'], ['F11', 'Full screen']])}`;
-    $$('.door', this.el).forEach(b => {
+      <div class="board">${STOPS.map(([, n], j) => `<button class="stop" data-j="${j}" type="button"><span class="name">${n}</span><span class="count"></span></button>`).join('')}</div>
+      <div class="label"><p></p></div><div class="showing"></div>
+      ${hints([['▲ ▼', 'Choose'], ['Enter', 'Go'], ['Esc', 'Close']])}</div>`);
+    document.body.append(el);
+    this.el = el;
+    $$('.stop', el).forEach(b => {
       b.onmouseenter = () => { if (!kbd) this.set(+b.dataset.j); };
-      b.onclick = () => { this.set(+b.dataset.j, true); this.enterStop(); };
+      b.onclick = () => { this.set(+b.dataset.j, true); this.pick(); };
     });
-    this.cv = $('canvas', this.el); this.cx = this.cv.getContext('2d');
+    this.cv = $('canvas', el); this.cx = this.cv.getContext('2d');
     this.blobs = Array.from({ length: 30 }, (_, j) => ({ x: Math.random(), y: .1 + Math.random() * .8, r: .04 + Math.random() ** 2 * .13, c: j % 4, a: .1 + Math.random() * .26, ph: Math.random() * 6.3, sp: .2 + Math.random() * .6 }));
     this.pal = [[255, 181, 71], [63, 210, 255], [255, 79, 163], [143, 122, 255]].map(c => ({ c: [...c], t: [...c] }));
   },
@@ -294,20 +330,28 @@ room('lobby', {
     j = (j + STOPS.length) % STOPS.length;
     if (j !== this.i && !quiet) SFX.detent();
     this.i = j;
-    // focus walks with the light, so the focus ring never sits on a dark door
-    $$('.door', this.el).forEach((b, k) => { b.classList.toggle('on', k === j); if (k === j && cur === this) b.focus({ preventScroll: true }); });
-    const [, n, count, line] = STOPS[j];
-    $('.label h2', this.el).textContent = n;
-    $('.label p', this.el).innerHTML = `${esc(line)}<b>${esc(count())}</b>`;
-    reveal($('.label', this.el), '.3rem');
+    $$('.stop', this.el).forEach((b, k) => {
+      b.classList.toggle('on', k === j);
+      $('.count', b).textContent = STOPS[k][2]();
+      if (k === j && this.open) b.focus({ preventScroll: true });
+    });
+    const [, , , line] = STOPS[j];
+    $('.label p', this.el).textContent = line;
+    if (this.open) reveal($('.label', this.el), '.25rem');
   },
-  enterStop() { SFX.select(); go(STOPS[this.i][0]); },
+  pick() {
+    const id = STOPS[this.i][0];
+    SFX.select();
+    this.hide(true);
+    if (cur?.id === id) return;
+    go(id, null, { replace: true });
+  },
   key(k) {
-    if (k === 'left' || k === 'up') { this.set(this.i - 1); return true; }
-    if (k === 'right' || k === 'down') { this.set(this.i + 1); return true; }
-    if (k === 'ok') { this.enterStop(); return true; }
-    if (k === 'back' || k === 'start') return true;
-    return false;
+    if (k === 'up' || k === 'left') { this.set(this.i - 1); return true; }
+    if (k === 'down' || k === 'right') { this.set(this.i + 1); return true; }
+    if (k === 'ok') { this.pick(); return true; }
+    if (k === 'back') { this.hide(); return true; }
+    return true;
   },
   wheel(d) { this.set(this.i + d); },
   feature() {
@@ -317,38 +361,54 @@ room('lobby', {
     const it = this.feat, f = FAM[famOf(it)];
     [f.acc, hue(f.acc, 45), hue(f.acc, -55), ERA_HUE[era(it)]].forEach((c, j) => this.pal[j].t = Array.isArray(c) ? c : rgb(c));
     $('.showing', this.el).innerHTML = `Now showing<b>${esc(it.title)}${it.year ? ' (' + it.year + ')' : ''}</b>`;
-    const [a, b] = $$('.fan', this.el), nx = a.classList.contains('on') ? b : a, pv = nx === a ? b : a;
-    const src = art(it.fanart || it.poster);
-    if (src) { nx.onload = () => { nx.classList.add('on'); pv.classList.remove('on'); }; nx.src = src; } else { a.classList.remove('on'); b.classList.remove('on'); }
   },
   draw(t) {
-    if (cur !== this) { this.raf = 0; return; }
+    if (!this.open) { this.raf = 0; return; }
     const { cv, cx } = this, W = cv.width = Math.round(innerWidth / 2), H = cv.height = Math.round(innerHeight / 2);
-    cx.fillStyle = '#050508'; cx.fillRect(0, 0, W, H); cx.globalCompositeOperation = 'lighter';
+    cx.clearRect(0, 0, W, H); cx.globalCompositeOperation = 'lighter';
     this.pal.forEach(p => p.c = p.c.map((v, j) => v + (p.t[j] - v) * .02));
     const s = t / 1000;
     for (const b of this.blobs) {
       const x = (b.x + Math.sin(s * .05 * b.sp + b.ph) * .06) * W, y = (b.y + Math.cos(s * .04 * b.sp + b.ph) * .05) * H, r = b.r * Math.max(W, H) * (1 + Math.sin(s * .3 + b.ph) * .05);
-      const [R, G, B] = this.pal[b.c].c.map(Math.round), al = b.a * (.75 + Math.sin(s * .5 * b.sp + b.ph) * .25);
+      const [R, G, B] = this.pal[b.c].c.map(Math.round), al = b.a * (.55 + Math.sin(s * .5 * b.sp + b.ph) * .2);
       const g = cx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, `rgba(${R},${G},${B},${al})`); g.addColorStop(.72, `rgba(${R},${G},${B},${al * .8})`); g.addColorStop(1, `rgba(${R},${G},${B},0)`);
+      g.addColorStop(0, `rgba(${R},${G},${B},${al})`); g.addColorStop(.72, `rgba(${R},${G},${B},${al * .75})`); g.addColorStop(1, `rgba(${R},${G},${B},0)`);
       cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill();
     }
     cx.globalCompositeOperation = 'source-over';
     this.raf = requestAnimationFrame(tt => this.draw(tt));
   },
-  // the light field starts before the cut reveals the lobby, so it never opens on a stale frame
-  enter() { if (!this.raf) this.raf = requestAnimationFrame(t => this.draw(t)); if (!L.items.length) this.i = STOPS.length - 1; this.set(this.i, true); this.feature(); clearInterval(this.ft); this.ft = setInterval(() => this.feature(), 16000); },
-  shown(back) {
-    $('.door.on', this.el)?.focus({ preventScroll: true });
-    if (!back && motion()) {
-      SFX.open();
-      // only the first arrival settles the doors in: after a cut (Y from a room) they are already on screen
-      if (!hist.length) $('.doors', this.el).animate([{ opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)' }], { duration: 700, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+  show() {
+    if (this.open || busy || modal.open || loading() || cur?.id === 'player') return;
+    this.open = true;
+    this.ret = document.activeElement;
+    this.el.classList.add('on');
+    this.el.setAttribute('aria-hidden', 'false');
+    const here = STOPS.findIndex(([id]) => id === cur?.id);
+    this.set(here >= 0 ? here : (!L.items.length ? STOPS.length - 1 : 0), true);
+    this.feature();
+    if (!this.raf) this.raf = requestAnimationFrame(t => this.draw(t));
+    SFX.open();
+    if (motion()) {
+      this.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+      $('.board', this.el).animate([{ opacity: 0, filter: 'blur(8px)', transform: 'translateY(.8rem)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.16, 1, .3, 1)' });
     }
+    $('.stop.on', this.el)?.focus({ preventScroll: true });
   },
-  leave() { clearInterval(this.ft); },
-});
+  hide(silent) {
+    if (!this.open) return;
+    this.open = false;
+    this.el.classList.remove('on');
+    this.el.setAttribute('aria-hidden', 'true');
+    cancelAnimationFrame(this.raf); this.raf = 0;
+    if (!silent) SFX.back();
+    const ret = this.ret;
+    this.ret = null;
+    if (ret?.isConnected && cur?.el.contains(ret)) ret.focus({ preventScroll: true });
+    else cur?.shown?.(true);
+  },
+};
+dir.build();
 
 // ---------- browse rooms: one screen, a rail of posters, a row of shelves ----------
 function browse(id, name, base, chips, opts = {}) {
@@ -358,7 +418,7 @@ function browse(id, name, base, chips, opts = {}) {
       this.el.style.setProperty('--room', base);
       this.el.innerHTML = `<div class="bg"><div class="base"></div>${opts.world ? '<div class="world"><div class="scene"></div><div class="scr"><img alt=""></div></div>' : ''}<img alt=""><img alt=""><div class="tint"></div><div class="scrim"></div></div>
         <div class="info"></div><div class="chips"></div><div class="rail"><div class="track"></div></div><div class="vig"></div>
-        ${hints([['Enter', 'Details'], ['Space', 'Play'], ['▲', 'Shelves'], ['Esc', 'Lobby']])}`;
+        ${hints([['Enter', 'Details'], ['Space', 'Play'], ['▲', 'Shelves'], ['Esc', 'Directory']])}`;
       this.track = $('.track', this.el); this.chipsEl = $('.chips', this.el); this.info = $('.info', this.el);
       this.track.addEventListener('focusin', e => { const c = e.target.closest('.card'); if (c) this.setI(+c.dataset.i, kbd || this.edge(c)); });
       this.track.addEventListener('mouseover', e => { const c = e.target.closest('.card'); if (c && !kbd && document.activeElement !== c) c.focus({ preventScroll: true }); });
@@ -465,7 +525,7 @@ browse('tv', 'TV', '#07101c', () => [
   { label: 'Finished', list: () => shows().filter(i => i.state === 'watched').sort(byTitle), empty: 'No finished series yet.' },
 ].map(c => ({ empty: 'No series yet. Folders with S01E01-style files show up here.', ...c })));
 browse('continue', 'Continue', '#120f14', () => [
-  { label: 'Keep watching', list: inProgress, empty: 'Nothing in progress. Start something from the lobby.' },
+  { label: 'Keep watching', list: inProgress, empty: 'Nothing in progress. Start something from Movies or TV.' },
   { label: 'Up next', list: () => shows().filter(i => i.state === 'started' && nextUp(i)).sort((a, b) => b.lastPlayed - a.lastPlayed), empty: 'No series in progress.' },
   { label: 'Recently watched', list: () => L.items.filter(i => i.state === 'watched').sort((a, b) => b.lastPlayed - a.lastPlayed), empty: 'Nothing marked watched yet.' },
 ]);
@@ -552,7 +612,7 @@ room('surprise', {
   build() {
     this.el.style.setProperty('--room', '#0c0a10');
     this.el.innerHTML = `<div class="bg"><div class="base"></div><img alt=""><img alt=""><div class="tint"></div><div class="scrim"></div></div>
-      <div class="slot"><div class="reel"></div></div><div class="col"></div><div class="vig"></div>${hints([['Space', 'Spin again'], ['Enter', 'Choose'], ['Esc', 'Lobby']])}`;
+      <div class="slot"><div class="reel"></div></div><div class="col"></div><div class="vig"></div>${hints([['Space', 'Spin again'], ['Enter', 'Choose'], ['Esc', 'Directory']])}`;
   },
   enter(arg, back) { if (!back) this.spin(); },
   shown() { if (!this.el.contains(document.activeElement)) $('[data-a="play"]', this.el)?.focus({ preventScroll: true }); },
@@ -609,7 +669,7 @@ room('booth', {
           <div class="row"><button class="btn small play" data-a="fetch" data-after-input>Fetch details</button></div><div class="meter"><i></i></div><div class="status metast"></div></section>
         <section class="panel"><h3>Trakt · sync</h3><div class="tk"></div><div class="status tkst"></div></section>
         <section class="panel"><h3>Switches</h3>${SWITCHES.map(([k, n, d]) => `<button class="switch" role="switch" data-s="${k}"><span class="tog"></span><span><b>${n}</b><small>${d}</small></span></button>`).join('')}<div class="stats"></div></section>
-      </div>${hints([['Arrows', 'Move'], ['Enter', 'Choose'], ['Esc', 'Lobby']])}`;
+      </div>${hints([['Arrows', 'Move'], ['Enter', 'Choose'], ['Esc', 'Directory']])}`;
     this.el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.a === 'add') this.add();
@@ -1031,7 +1091,8 @@ addEventListener('resize', () => { if (cur?.cards) cur.setI(cur.i, true); });
   const q = new URLSearchParams(location.search.slice(1) || (inApp && await api.startQuery().catch(() => '')) || '');
   DIAG = q.get('diag'); // 'end' plays straight through, anything else also seeks and pauses
   MPV = inApp && await api.mpvAvailable().catch(() => false);
-  await go(q.get('room') || 'lobby', q.get('item') ? byId(q.get('item')) || L.items[+q.get('item')] : null);
+  const startRoom = (() => { const r = q.get('room'); return r && r !== 'lobby' && rooms[r] ? r : homeId(); })();
+  await go(startRoom, q.get('item') ? byId(q.get('item')) || L.items[+q.get('item')] : null);
   if (q.get('chip')) cur.setChip?.(+q.get('chip'));
   if (q.get('play') != null) playItem(L.items[+q.get('play')]);
   if (inApp) rooms.booth.sync(true);

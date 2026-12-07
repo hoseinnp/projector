@@ -6,11 +6,14 @@ Browse an offline film and series library and play it in your own player.
 
 `dist/Projector.exe` (needs WebView2, which Windows 11 has).
 
-First run: the lobby opens on **Booth**. Add your library folders there; it scans them, reads Kodi NFO files
-and artwork already in the folders, and can fetch the rest from TMDB with your own key.
+First run opens on **Booth**. Add your library folders there; it scans them, reads Kodi NFO files and artwork
+already in the folders, and can fetch the rest from TMDB with your own key. After that the app opens on
+**Continue** if something is in progress, otherwise **Movies**. Esc from a root room (Y / Start on a controller)
+opens the theater directory to switch rooms.
 
-Keys: arrows move, Enter chooses, Space plays, Esc goes back, F11 full screen, letters jump in A to Z.
-Xbox controller: A choose, B back, X play, Y lobby, bumpers page.
+Keys: arrows move, Enter chooses, Space plays, Esc goes back (from a root room it opens the directory), F11
+full screen, letters jump in A to Z.
+Xbox controller: A choose, B back, X play, Y directory, bumpers page.
 
 ## Built-in player
 
@@ -81,7 +84,7 @@ URL options: `?room=movies|tv|moods|eras|continue|surprise|booth|detail`, `&item
 - `src-tauri/src/mpv.rs`: libmpv, loaded at run time, and the video window behind the app
 - `src-tauri/src/trakt.rs`: Trakt sign-in, sync, ratings and "watching now" (`cargo test` covers the merge)
 - `src-tauri/src/main.rs`: settings, library file, play and the "player closed" event
-- `ui/js/app.js`: rooms and the lens cut between them, lobby doorways, input (keys, mouse, gamepad)
+- `ui/js/app.js`: rooms, lens cut, theater directory overlay, input (keys, mouse, gamepad)
 - `ui/js/load.js`: the era load sequence
 - `ui/js/scenes.js`: era rooms, era-true badges, Gate logo
 - `ui/js/sound.js`: synthesized sounds

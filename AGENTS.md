@@ -46,6 +46,6 @@ defaults.
   art look cheap.
 - Transitions are showcase-grade: shader cuts, shared-element morphs, choreographed type. Check them in captures
   before showing them.
-- Settled picks: Gate logo, Light field lobby, Era-true badges. The release year picks the media era and its load
-  sequence (`projector-app/ui/js/scenes.js`). Covers should look like the real release.
+- Settled picks: Gate logo, Light field theater directory (no lobby room), Era-true badges. The release year picks
+  the media era and its load sequence (`projector-app/ui/js/scenes.js`). Covers should look like the real release.
 - Improve the existing app; don't restart it.

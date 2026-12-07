@@ -121,27 +121,27 @@ body.web #bar .wb { display: none; }
 .room.eras .world .scr img.on { opacity: .92; }
 .room.eras .bg .scrim { background: linear-gradient(90deg, rgba(5, 5, 7, .86) 0%, rgba(5, 5, 7, .4) 40%, transparent 70%), linear-gradient(0deg, rgba(5, 5, 7, .97) 0%, rgba(5, 5, 7, .7) 40%, transparent 66%); }
 
-/* ---------- lobby ---------- */
-.room.lobby { background: #050508; }
-.lobby canvas.lf { position: absolute; inset: 0; width: 100%; height: 100%; }
-.lobby .fan { position: absolute; inset: -8%; width: 116%; height: 116%; object-fit: cover; filter: blur(3.4rem) saturate(1.5) brightness(.75); opacity: 0; transition: opacity 1.8s var(--io); }
-.lobby .fan.on { opacity: .55; }
-.lobby .gate-mark { position: absolute; left: 50%; top: 7.5%; width: 3.4rem; transform: translateX(-50%); color: var(--paper); opacity: .88; pointer-events: none; z-index: 2; }
-.lobby .gate-mark svg { width: 100%; height: auto; display: block; }
-/* a dark row of doorways: only the chosen one carries light */
-.lobby .doors { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; align-items: flex-end; gap: 1.15rem; z-index: 2; }
-.lobby .door { position: relative; width: 9.6rem; height: 15.2rem; flex: none; border-radius: 4.8rem 4.8rem .15rem .15rem; background: #07060a; color: var(--faint); box-shadow: inset 0 0 0 1px rgba(243, 239, 230, .14); transform: scale(.94); filter: brightness(.5); transition: transform .45s var(--out), filter .35s, color .3s, box-shadow .35s; }
-.lobby .door .glow { position: absolute; inset: 1.15rem 1.35rem 2.6rem; border-radius: 3rem 3rem .1rem .1rem; background: transparent; opacity: .35; }
-.lobby .door .name { position: absolute; left: .35rem; right: .35rem; bottom: .7rem; text-align: center; font: 500 .68rem/1.15 var(--disp); letter-spacing: .12em; text-transform: uppercase; }
-.lobby .door.on { transform: scale(1.05); filter: none; color: var(--paper); box-shadow: inset 0 0 0 1px rgba(255, 181, 71, .5), 0 0 2.2rem rgba(255, 181, 71, .16); }
-.lobby .door.on .glow { opacity: 1; background: radial-gradient(80% 85% at 50% 100%, rgba(255, 181, 71, .62), rgba(255, 120, 40, .08) 58%, transparent 76%); }
-.lobby .door:focus-visible, .lobby .door.kf { box-shadow: inset 0 0 0 1px rgba(255, 181, 71, .7), 0 0 0 .14rem rgba(255, 181, 71, .35); }
-.lobby .label { position: absolute; left: 0; right: 0; top: 73%; text-align: center; z-index: 2; }
-.lobby .label h2 { font: 300 3rem/1 var(--disp); letter-spacing: .3em; text-transform: uppercase; margin-right: -.3em; }
-.lobby .label p { margin-top: 1rem; color: var(--dim); font-size: 1.1rem; }
-.lobby .label p b { color: var(--amber); font: 500 .85rem/1 var(--mono); letter-spacing: .08em; margin-left: .8rem; }
-.lobby .showing { position: absolute; left: 2.4rem; bottom: 1.6rem; font: 400 .72rem/1.5 var(--disp); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
-.lobby .showing b { display: block; color: var(--dim); font-weight: 500; letter-spacing: .08em; text-transform: none; font-size: .95rem; }
+/* ---------- theater directory (overlay over the current room) ---------- */
+#dir { position: fixed; inset: 0; z-index: 55; display: none; background: rgba(5, 5, 8, .78); backdrop-filter: blur(22px) saturate(1.15); }
+#dir.on { display: block; }
+#dir canvas.lf { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .85; }
+#dir .vig { z-index: 1; }
+#dir .gate-mark { position: absolute; left: 50%; top: 7%; width: 3.2rem; transform: translateX(-50%); color: var(--paper); opacity: .9; pointer-events: none; z-index: 2; }
+#dir .gate-mark svg { width: 100%; height: auto; display: block; }
+#dir .board { position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%); width: min(72rem, 88vw); display: flex; flex-direction: column; gap: .15rem; z-index: 2; }
+#dir .stop { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2rem; padding: .85rem 1.4rem .9rem; color: var(--faint); text-align: left; border-radius: .2rem; transition: color .25s, background .25s, box-shadow .25s, transform .35s var(--out); }
+#dir .stop .name { font: 300 2.6rem/1 var(--disp); letter-spacing: .22em; text-transform: uppercase; margin-right: -.22em; }
+#dir .stop .count { font: 400 .85rem/1 var(--mono); letter-spacing: .08em; color: var(--faint); white-space: nowrap; }
+#dir .stop.on { color: var(--paper); background: linear-gradient(90deg, rgba(255, 181, 71, .14), transparent 70%); box-shadow: inset .2rem 0 0 var(--amber); transform: translateX(.35rem); }
+#dir .stop.on .count { color: var(--amber); }
+#dir .stop:hover { color: var(--dim); }
+#dir .stop.on:hover { color: var(--paper); }
+#dir .stop:focus-visible, #dir .stop.kf { box-shadow: inset .2rem 0 0 var(--amber), 0 0 0 .14rem rgba(255, 181, 71, .35); }
+#dir .label { position: absolute; left: 0; right: 0; top: 78%; text-align: center; z-index: 2; }
+#dir .label p { color: var(--dim); font-size: 1.15rem; letter-spacing: .04em; }
+#dir .showing { position: absolute; left: 2.4rem; bottom: 1.6rem; z-index: 2; font: 400 .72rem/1.5 var(--disp); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
+#dir .showing b { display: block; color: var(--dim); font-weight: 500; letter-spacing: .08em; text-transform: none; font-size: .95rem; }
+#dir .hints { z-index: 2; }
 
 /* ---------- detail ---------- */
 .room.detail .bg img { opacity: 0; }
