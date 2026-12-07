@@ -1,0 +1,37 @@
+# Builds Projector and puts it in dist\Projector\ with libmpv-2.dll beside it, ready to run or copy.
+#   .\pack.ps1        build and pack
+#   .\pack.ps1 -Zip   also write dist\Projector.zip
+param([switch]$Zip)
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+$dll = Join-Path $root 'vendor\libmpv-2.dll'
+
+# check the DLL first, so a missing one fails before a long build
+if (-not (Test-Path $dll)) {
+  Write-Error "Missing $dll. Download mpv-dev-x86_64-*.7z (see 'Get libmpv' in projector-app\README.md), unpack it and put libmpv-2.dll in projector-app\vendor\." -ErrorAction Continue
+  exit 1
+}
+
+Push-Location (Join-Path $root 'src-tauri')
+try {
+  cargo build --release
+  if ($LASTEXITCODE) { throw "cargo build failed ($LASTEXITCODE)" }
+} finally { Pop-Location }
+
+$target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $root 'src-tauri\target' }
+$exe = Join-Path $target 'release\projector.exe'
+if (-not (Test-Path $exe)) { throw "Built exe not found at $exe" }
+
+$out = Join-Path $root 'dist\Projector'
+if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+New-Item -ItemType Directory -Force $out | Out-Null
+Copy-Item $exe (Join-Path $out 'Projector.exe')
+Copy-Item $dll $out
+Write-Host "Packed: $out (Projector.exe + libmpv-2.dll)"
+
+if ($Zip) {
+  $zipPath = Join-Path $root 'dist\Projector.zip'
+  if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+  Compress-Archive -Path $out -DestinationPath $zipPath
+  Write-Host "Zipped: $zipPath"
+}

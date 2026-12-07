@@ -4,7 +4,8 @@ Browse an offline film and series library and play it in your own player.
 
 ## Run
 
-`dist/Projector.exe` (needs WebView2, which Windows 11 has).
+`dist/Projector/Projector.exe`, with `libmpv-2.dll` beside it (see **Pack** below). Needs WebView2, which Windows
+11 has; on Windows 10 install the Evergreen WebView2 Runtime from Microsoft first.
 
 First run opens on **Booth**. Add your library folders there; it scans them, reads Kodi NFO files and artwork
 already in the folders, and can fetch the rest from TMDB with your own key. After that the app opens on
@@ -62,10 +63,25 @@ cargo build --release
 The exe lands in `src-tauri/target/release/projector.exe`. The `custom-protocol` feature (on by default in
 Cargo.toml) embeds `ui/` into the exe, so the Tauri CLI isn't needed.
 
-For the built-in player, put `libmpv-2.dll` next to the exe (and keep a copy in `vendor/`, which git ignores).
-It comes from the `mpv-dev-x86_64-*.7z` archive in the releases of
+### Get libmpv
+
+The built-in player needs `libmpv-2.dll` (about 120 MB, GPL, never committed: `vendor/` is git-ignored). Download
+the `mpv-dev-x86_64-*.7z` archive from the releases of
 [shinchiro/mpv-winbuild-cmake](https://github.com/shinchiro/mpv-winbuild-cmake/releases), the Windows builds
-mpv.io links to; Windows' own `tar -xf` unpacks it. mpv is GPL-licensed, which matters if you ever share the app.
+mpv.io links to, unpack it (Windows' own `tar -xf` works) and put `libmpv-2.dll` in `projector-app/vendor/`.
+mpv is GPL-licensed, which matters if you share the package.
+
+### Pack
+
+```
+cd projector-app
+powershell -ExecutionPolicy Bypass -File pack.ps1        # build release, then dist\Projector\ with the exe and DLL
+powershell -ExecutionPolicy Bypass -File pack.ps1 -Zip   # the same, plus dist\Projector.zip for another PC
+```
+
+`dist/Projector/` runs as it is: unzip or copy the folder anywhere and start `Projector.exe`. The script stops
+before building, with a pointer to **Get libmpv**, if `vendor/libmpv-2.dll` is missing. Without the DLL next to the
+exe, films play in the WebView2 fallback (no Dolby/DTS sound, no subtitles inside MKV files).
 
 If the project sits in a very long folder path, MSVC fails with `LNK1104`. Set a short
 `CARGO_TARGET_DIR` (for example `C:\b\projector`) or move the project.
