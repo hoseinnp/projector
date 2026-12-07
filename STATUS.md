@@ -27,6 +27,17 @@ finished or a new one comes up.
   that can be replaced file for file (its README says how). **Default art, pending idinkhosravian's final pass.**
 - **Library.** Kodi-style folders on several drives, NFO files and local artwork, messy file names cleaned up.
 - **Metadata.** TMDB with the user's own key, cached locally so it shows offline.
+- **Search.** `/` from any room (not the player or the load sequence), or Search in the theater directory,
+  lens-cuts to a search room: one field, up to 12 library titles with poster, year, kind and plot, and the
+  focused one's poster on the right. Enter searches, arrows move, Enter on a title opens its detail, Esc goes
+  back (to the same results from a detail). Without an AI key it is a local text match on title, people, year
+  or decade ("90s") and plot words. With the user's own key for an OpenAI-compatible chat endpoint (Booth: key,
+  address, model; default api.openai.com and gpt-4.1-mini), a plain-words query ("the rainy one with the two
+  sisters") is ranked by the model over a short catalog of the library (id, title, year, kind, genres, director,
+  three cast, watched state, 140 characters of plot; at most 300 titles, the best local matches first). Only ids
+  that are in the library are shown. A rejected key, an error or no network gives a calm note and the local
+  matches. Letter jumps in the browse rooms are unchanged. The directory rows are a little tighter to fit the
+  eighth stop.
 - **OMDb scores.** With the user's own free OMDb key (Booth, under the TMDB key), Fetch details adds IMDb, Rotten
   Tomatoes and Metacritic scores to each title, and the detail screen shows the ones OMDb has as quiet chips in
   the meta row (IMDb 7.8 · RT 92% · MC 74). Lookups go by IMDb id, else title, year and type, for films and series
@@ -103,6 +114,16 @@ shows IMDb, RT and MC; a bad key (stand-in and the real omdbapi.com) and no netw
 scores and poster. `cargo test` covers reading OMDb replies (N/A, Metacritic only in Ratings, errors), scores
 surviving a rescan, and an old library without the new fields loading. The browser demo shows no errors
 without OMDb.
+Search, in the packed app on a throwaway `PROJECTOR_DATA` and a four-film test library with NFO plots, with the
+Booth address pointed at a local stand-in for an OpenAI-compatible server: with no key, title, director and year
+queries find the right titles, nonsense gives the empty state, and nothing is sent; with key, address and model
+typed in the Booth, a plain-words query comes back ranked, an id not in the library is dropped, the request goes
+to `<address>/chat/completions` with the model and all titles, and Enter opens the first hit's detail; a
+rejected key and an unreachable server give the calm note with local matches. In the browser demo (headless
+Edge): letter jump in Movies with search closed, `/`, Enter, arrows, Esc back to the same results, empty and
+nonsense queries, and a simulated controller (Y → Search, A, D-pad, B). `cargo test` covers the local match,
+reading AI replies (unknown and repeated ids, code fences, bare arrays, prose), the catalog cap, and old settings
+without the AI fields.
 
 ### Not tested yet
 
@@ -116,7 +137,9 @@ menu: hearing the switch (checked through mpv's reported track, not by ear), a r
 subtitles, and the WebView2 fallback inside the built app (only in Edge). For era covers: the built app and real posters
 from a TMDB library (only stand-in posters in a browser). For OMDb scores: a real key (the built app was tested
 against a local stand-in for OMDb, plus the real OMDb with a made-up key), a series lookup in the app (covered
-by a unit test), and the refetch after Fix match (no TMDB key at hand).
+by a unit test), and the refetch after Fix match (no TMDB key at hand). For search: a real AI provider or local
+model (only the stand-in; how well a real model ranks is untested), a library of hundreds of titles, and typing
+with only a controller (there is no on-screen keyboard).
 
 ## Roles
 
@@ -134,7 +157,6 @@ None of these is started.
 Later, from the original plan:
 
 - Fanart.tv logos and clear art, web cover search;
-- plain-words search, using the user's own AI key;
 - spoiler blur on episode stills, missing and upcoming episodes.
 
 ## How we work

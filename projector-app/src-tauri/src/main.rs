@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ask;
 mod library;
 mod mpv;
 mod omdb;
@@ -20,6 +21,10 @@ pub struct Settings {
     pub roots: Vec<String>,
     pub tmdb_key: String,
     pub omdb_key: String,
+    /// plain-words search: the user's own key for an OpenAI-compatible chat endpoint
+    pub ai_key: String,
+    pub ai_url: String,
+    pub ai_model: String,
     pub laserdisc: bool,
     pub sound: bool,
     pub motion: bool,
@@ -29,9 +34,12 @@ pub struct Settings {
 }
 impl Default for Settings {
     fn default() -> Self {
-        Settings { roots: vec![], tmdb_key: String::new(), omdb_key: String::new(), laserdisc: true, sound: true, motion: true, trakt_id: String::new(), trakt_secret: String::new(), in_app_player: true }
+        Settings { roots: vec![], tmdb_key: String::new(), omdb_key: String::new(), ai_key: String::new(), ai_url: AI_URL.into(), ai_model: AI_MODEL.into(), laserdisc: true, sound: true, motion: true, trakt_id: String::new(), trakt_secret: String::new(), in_app_player: true }
     }
 }
+
+pub const AI_URL: &str = "https://api.openai.com/v1";
+pub const AI_MODEL: &str = "gpt-4.1-mini";
 
 #[derive(Default)]
 pub struct Data {
@@ -296,6 +304,11 @@ async fn fetch_metadata(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn ask_library(app: AppHandle, query: String) -> Result<serde_json::Value, String> {
+    ask::search(app, query).await
+}
+
+#[tauri::command]
 async fn tmdb_search(app: AppHandle, query: String, kind: String) -> Result<Vec<serde_json::Value>, String> {
     tmdb::search(app, query, kind).await
 }
@@ -352,7 +365,7 @@ fn main() {
             app.manage(AppState(Mutex::new(d)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_state, set_settings, pick_folder, scan_library, set_watch_state, play, open_in_app, set_progress, player_scrobble, subtitles, diag, start_query, mpv_available, mpv_open, mpv_command, mpv_set, mpv_get, mpv_close, reveal, fetch_metadata, tmdb_search, tmdb_fix, trakt_connect, trakt_disconnect, trakt_sync, trakt_rate])
+        .invoke_handler(tauri::generate_handler![get_state, set_settings, pick_folder, scan_library, set_watch_state, play, open_in_app, set_progress, player_scrobble, subtitles, diag, start_query, mpv_available, mpv_open, mpv_command, mpv_set, mpv_get, mpv_close, reveal, fetch_metadata, tmdb_search, tmdb_fix, ask_library, trakt_connect, trakt_disconnect, trakt_sync, trakt_rate])
         .run(tauri::generate_context!())
         .expect("error while running Projector");
 }

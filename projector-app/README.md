@@ -15,7 +15,13 @@ for offline use. After that the app opens on
 opens the theater directory to switch rooms.
 
 Keys: arrows move, Enter chooses, Space plays, Esc goes back (from a root room it opens the directory), F11
-full screen, letters jump in A to Z.
+full screen, letters jump in A to Z, `/` opens search (also Search in the theater directory).
+
+Search works offline on title, year, decade, director, cast and plot words. Add your own AI key in the Booth
+(OpenAI, or any OpenAI-compatible server: set its address and model there) to describe a title in plain words
+instead. The key stays in your settings; the request carries only a short catalog of your library, and only
+titles you own come back. If the key is rejected or the server can't be reached, search falls back to the
+local match and says so.
 Xbox controller: A choose, B back, X play, Y directory, bumpers page.
 
 ## Built-in player
@@ -92,7 +98,8 @@ If the project sits in a very long folder path, MSVC fails with `LNK1104`. Set a
 Test runs: `PROJECTOR_DATA=<folder>` keeps settings and the library in that folder instead of yours, and
 `PROJECTOR_QUERY=play=0&diag=1` plays the first title on start and writes what the player saw to
 `<folder>/diag.txt` (`diag=end` plays straight through instead of seeking and pausing).
-`PROJECTOR_OMDB_URL=<url>` sends OMDb lookups to a local stand-in server instead of omdbapi.com.
+`PROJECTOR_OMDB_URL=<url>` sends OMDb lookups to a local stand-in server instead of omdbapi.com. For search,
+point the Booth's AI address at a local stand-in instead (no extra setting needed).
 
 `ui/` also runs in a browser (`python -m http.server` in `ui/`) on a built-in demo library, for design work.
 URL options: `?room=movies|tv|moods|eras|continue|surprise|booth|detail`, `&item=<index>`, `&chip=<n>`, `&play=<index>`.
@@ -102,6 +109,7 @@ URL options: `?room=movies|tv|moods|eras|continue|surprise|booth|detail`, `&item
 - `src-tauri/src/library.rs`: folder scan, name parsing, NFO and artwork, tests (`cargo test`)
 - `src-tauri/src/tmdb.rs`: details and artwork from TMDB, saved for offline use
 - `src-tauri/src/omdb.rs`: IMDb, Rotten Tomatoes and Metacritic scores from OMDb, saved on the item
+- `src-tauri/src/ask.rs`: search, a local text match or the user's AI ranking library titles
 - `src-tauri/src/mpv.rs`: libmpv, loaded at run time, and the video window behind the app
 - `src-tauri/src/trakt.rs`: Trakt sign-in, sync, ratings and "watching now" (`cargo test` covers the merge)
 - `src-tauri/src/main.rs`: settings, library file, play and the "player closed" event
