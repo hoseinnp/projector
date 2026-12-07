@@ -133,7 +133,7 @@ document.addEventListener('focusin', e => { if (kbd) e.target.classList?.add('kf
 document.addEventListener('focusout', e => e.target.classList?.remove('kf'));
 let idleT;
 document.addEventListener('mousemove', e => { if (Math.abs(e.movementX) + Math.abs(e.movementY) < 2) return; setKbd(false); document.body.classList.remove('mouse-idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('mouse-idle'), 3000); });
-document.addEventListener('pointerdown', () => unlock());
+document.addEventListener('pointerdown', e => { unlock(); lastPad = false; if (osk.open && !e.target.closest('#osk')) osk.close(); });
 document.addEventListener('wheel', e => {
   if (loading() || modal.open) return;
   const d = Math.sign(e.deltaY || e.deltaX);
@@ -163,6 +163,7 @@ function spatial(dir, scope) {
 function act(k) {
   if (loading()) { if (k === 'back') cancel(); else if (k === 'ok' || k === 'alt') skip(); return; }
   if (busy) return;
+  if (osk.open) return osk.key(k);
   if (modal.open) {
     const scope = $('#modal');
     if (k === 'back') return back();
@@ -174,6 +175,8 @@ function act(k) {
     if (k === 'start') return dir.hide();
     return dir.key(k);
   }
+  // A on a search field (a controller: Enter from a keyboard never gets here) opens the on-screen keyboard
+  if (k === 'ok' && document.activeElement?.type === 'search' && cur.el.contains(document.activeElement)) return osk.show(document.activeElement);
   if (k === 'start') {
     // player keeps Y / Start for waking the OSD; everywhere else opens the directory
     if (cur?.id === 'player') return cur.key?.(k);
@@ -189,6 +192,9 @@ const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown:
 document.addEventListener('keydown', e => {
   unlock();
   if (e.key === 'F11') { e.preventDefault(); return toggleFull(); }
+  lastPad = false;
+  // a physical keyboard still types while the on-screen one is up
+  if (osk.open && !e.ctrlKey && !e.altKey && !e.metaKey && (e.key === 'Backspace' || e.key.length === 1)) { e.preventDefault(); return osk.press(e.key === 'Backspace' ? 'del' : e.key); }
   const k = KEYS[e.key];
   if (e.target.tagName === 'INPUT') {
     if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.target.blur(); (e.target.closest('.panel') || cur.el).querySelector('[data-after-input]')?.focus(); }
@@ -203,7 +209,7 @@ document.addEventListener('keydown', e => {
 });
 // Xbox layout: A ok, B back, X play, Y directory, bumpers page, Start directory
 const PAD = { 0: 'ok', 1: 'back', 2: 'alt', 3: 'start', 4: 'pgup', 5: 'pgdn', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
-let padHeld = {}, padNext = {}, padLoop = false;
+let padHeld = {}, padNext = {}, padLoop = false, lastPad = false;
 function pollPad(t) {
   const p = [...(navigator.getGamepads?.() || [])].find(Boolean);
   if (p) {
@@ -213,7 +219,7 @@ function pollPad(t) {
     if (x < -.55) held.left = 1; if (x > .55) held.right = 1; if (y < -.55) held.up = 1; if (y > .55) held.down = 1;
     for (const k in held) {
       const repeat = ['left', 'right', 'up', 'down', 'pgup', 'pgdn'].includes(k);
-      if (!padHeld[k]) { padNext[k] = t + 380; setKbd(true); act(k); }
+      if (!padHeld[k]) { padNext[k] = t + 380; setKbd(true); lastPad = true; act(k); }
       else if (repeat && t > padNext[k]) { padNext[k] = t + 110; act(k); }
     }
     padHeld = held;
@@ -818,7 +824,10 @@ room('search', {
     if (back) return this.render(); // came back from a title: keep the search, refresh what changed
     $('#sq', this.el).value = ''; this.hits = []; this.render(); $('.status', this.el).textContent = '';
   },
-  shown(back) { if (!back || !this.el.contains(document.activeElement)) $('#sq', this.el).focus({ preventScroll: true }); },
+  shown(back) {
+    if (!back || !this.el.contains(document.activeElement)) $('#sq', this.el).focus({ preventScroll: true });
+    if (!back && lastPad) osk.show($('#sq', this.el)); // came here on a controller: the keyboard is the way to type
+  },
   async search(focusFirst) {
     const q = $('#sq', this.el).value.trim(), st = $('.status', this.el), n = ++this.seq;
     if (!q) { this.hits = []; this.render(); st.textContent = 'Type something to search for.'; return; }
@@ -1379,6 +1388,50 @@ room('player', {
 });
 
 // ---------- "Finished it?" ----------
+// ---------- on-screen keyboard: a controller types into a search field ----------
+const OSK_ROWS = ['1234567890', 'qwertyuiop', "asdfghjkl'", 'zxcvbnm,.-'];
+const osk = {
+  open: false, input: null,
+  show(input) {
+    const el = $('#osk'), r = input.getBoundingClientRect();
+    this.input = input; this.open = true;
+    el.innerHTML = `<div class="keys">${OSK_ROWS.map(row => `<div class="row">${[...row].map(c => `<button data-k="${esc(c)}">${esc(c)}</button>`).join('')}</div>`).join('')}
+      <div class="row wide"><button data-k=" ">Space</button><button data-k="del">Delete</button><button data-k="clear">Clear</button><button data-k="done" class="go">Search</button></div></div>
+      ${hints([['A', 'Type'], ['X', 'Delete'], ['Y', 'Search'], ['B', 'Close']])}`;
+    Object.assign(el.style, { left: r.left + 'px', top: r.bottom + 'px', width: r.width + 'px' });
+    el.classList.add('on'); input.closest('.field')?.classList.add('osking');
+    SFX.open();
+    if (motion()) {
+      el.animate([{ opacity: 0, clipPath: 'inset(0 0 100% 0 round .5rem)' }, { opacity: 1, clipPath: 'inset(0 0 0 0 round .5rem)' }], { duration: 380, easing: 'cubic-bezier(.16,1,.3,1)' });
+      $$('.row', el).forEach((row, i) => row.animate([{ opacity: 0, transform: 'translateY(-.4rem)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 60 + i * 35, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }));
+    }
+    $('[data-k="q"]', el).focus({ preventScroll: true });
+  },
+  // closes and hands focus back to the field; `search` runs the field's own Enter
+  close(search) {
+    const i = this.input; this.open = false;
+    $('#osk').classList.remove('on'); $('#osk').innerHTML = '';
+    i.closest('.field')?.classList.remove('osking');
+    if (!i.isConnected) return;
+    i.focus({ preventScroll: true });
+    if (search) i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  },
+  press(k) {
+    const i = this.input;
+    if (k === 'done') return this.close(true);
+    if (k === 'del') i.value = i.value.slice(0, -1); else if (k === 'clear') i.value = ''; else i.value += k;
+    SFX.detent();
+  },
+  key(k) {
+    if (k === 'back') { SFX.back(); return this.close(); }
+    if (k === 'alt') return this.press('del');
+    if (k === 'start') return this.press('done');
+    if (k === 'ok') { const a = document.activeElement; if ($('#osk').contains(a)) a.click(); return; }
+    if (['left', 'right', 'up', 'down'].includes(k) && spatial(k, $('#osk'))) SFX.tick();
+  },
+};
+$('#osk').onclick = e => { const b = e.target.closest('button'); if (b) osk.press(b.dataset.k); };
+
 const modal = {
   open: false, ret: null,
   show(html) { this.ret = document.activeElement; this.open = true; const m = $('#modal'); m.innerHTML = html; m.classList.add('on'); if (motion()) m.firstElementChild.animate([{ opacity: 0, transform: 'translateY(1.4rem) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.16,1,.3,1)' }); $('button', m)?.focus({ preventScroll: true }); },

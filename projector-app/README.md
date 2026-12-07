@@ -30,7 +30,8 @@ Search works offline on title, year, decade, director, cast and plot words. Add 
 instead. The key stays in your settings; the request carries only a short catalog of your library, and only
 titles you own come back. If the key is rejected or the server can't be reached, search falls back to the
 local match and says so.
-Xbox controller: A choose, B back, X play, Y directory, bumpers page.
+Xbox controller: A choose, B back, X play, Y directory, bumpers page. A on a search field (Search, Fix match, Find
+cover) opens an on-screen keyboard: D-pad and A type, X deletes, Y searches, B closes it.
 
 ## Built-in player
 

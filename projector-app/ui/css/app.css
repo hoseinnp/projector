@@ -298,7 +298,21 @@ h1.logo.nologo { line-height: inherit; } h1.logo.nologo span { display: inline; 
 .field { display: flex; flex-direction: column; gap: .5rem; }
 .field label { font: 500 .72rem/1 var(--disp); letter-spacing: .18em; text-transform: uppercase; color: var(--faint); }
 .field input { height: 3rem; padding: 0 1rem; border-radius: .35rem; background: rgba(0, 0, 0, .45); box-shadow: inset 0 .1rem .3rem rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 255, 255, .06); font: 400 .9rem/1 var(--mono); user-select: text; }
-.field input:focus { box-shadow: inset 0 .1rem .3rem rgba(0, 0, 0, .6), inset 0 0 0 .14rem var(--amber); }
+/* on-screen keyboard, dropped under the search field it types into */
+#osk { position: fixed; z-index: 60; display: none; width: 46rem; margin-top: .6rem; padding: 1.1rem 1.1rem 1rem; border-radius: .5rem; background: rgba(10, 9, 12, .94);
+  box-shadow: 0 2.4rem 5rem -1rem rgba(0, 0, 0, .9), 0 0 0 1px var(--line); backdrop-filter: blur(14px); }
+#osk.on { display: block; }
+#osk .row { display: grid; grid-template-columns: repeat(10, 1fr); gap: .4rem; }
+#osk .row + .row { margin-top: .4rem; }
+#osk .row.wide { grid-template-columns: 4fr 2fr 2fr 2fr; margin-top: .7rem; }
+#osk button { height: 3.1rem; border-radius: .3rem; background: rgba(243, 239, 230, .05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05); font: 500 1.1rem/1 var(--disp);
+  letter-spacing: .06em; text-transform: uppercase; color: var(--dim); transition: background .15s, box-shadow .15s, color .15s, transform .15s var(--out); }
+#osk .wide button { font-size: .76rem; letter-spacing: .18em; }
+#osk button:hover { background: rgba(243, 239, 230, .1); color: var(--paper); }
+#osk button:focus-visible, #osk button.kf { background: rgba(255, 181, 71, .12); box-shadow: 0 0 0 .14rem var(--amber), 0 0 1.4rem rgba(255, 181, 71, .35); color: var(--paper); transform: translateY(-.08rem); }
+#osk button.go { background: var(--paper); color: var(--ink); }
+#osk .hints { position: static; margin-top: 1rem; justify-content: flex-end; }
+.field.osking input, .field input:focus { box-shadow: inset 0 .1rem .3rem rgba(0, 0, 0, .6), inset 0 0 0 .14rem var(--amber); }
 .meter { height: .35rem; border-radius: 1rem; background: rgba(0, 0, 0, .5); overflow: hidden; }
 .meter i { display: block; height: 100%; width: 0; background: var(--amber); box-shadow: 0 0 .8rem var(--amber); transition: width .4s; }
 .switch { display: flex; align-items: center; gap: 1rem; padding: .8rem .9rem; border-radius: .4rem; text-align: left; transition: background .2s, box-shadow .2s; }
