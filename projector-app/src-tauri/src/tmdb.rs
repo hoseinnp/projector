@@ -1,6 +1,6 @@
 //! Fills in posters, backdrops and details from TMDB with the user's own key.
 //! Images are saved next to the library so everything still works offline.
-use crate::library::Item;
+use crate::library::{gaps, now, Absent, Item};
 use crate::{save, AppState, Data};
 use serde_json::Value;
 use std::fs;
@@ -10,6 +10,14 @@ use tauri::{AppHandle, Emitter, Manager};
 const API: &str = "https://api.themoviedb.org/3";
 const IMG: &str = "https://image.tmdb.org/t/p";
 
+/// The API and image addresses; `PROJECTOR_TMDB_URL` points both at a local stand-in server for tests.
+fn api() -> String {
+    std::env::var("PROJECTOR_TMDB_URL").unwrap_or_else(|_| API.into())
+}
+fn img() -> String {
+    std::env::var("PROJECTOR_TMDB_URL").map(|u| u + "/t/p").unwrap_or_else(|_| IMG.into())
+}
+
 struct Client {
     http: reqwest::Client,
     key: String,
@@ -17,7 +25,7 @@ struct Client {
 
 impl Client {
     async fn get(&self, path: &str, query: &[(&str, String)]) -> Result<Value, String> {
-        let mut req = self.http.get(format!("{API}{path}")).query(query);
+        let mut req = self.http.get(format!("{}{path}", api())).query(query);
         // v4 read tokens are long JWTs sent as a bearer token; v3 keys go in the query
         req = if self.key.len() > 40 { req.bearer_auth(&self.key) } else { req.query(&[("api_key", &self.key)]) };
         let res = req.send().await.map_err(|e| e.to_string())?;
@@ -30,7 +38,7 @@ impl Client {
         if dest.is_file() {
             return Some(dest.to_string_lossy().into_owned());
         }
-        let bytes = self.http.get(format!("{IMG}/{size}{path}")).send().await.ok()?.error_for_status().ok()?.bytes().await.ok()?;
+        let bytes = self.http.get(format!("{}/{size}{path}", img())).send().await.ok()?.error_for_status().ok()?.bytes().await.ok()?;
         fs::write(dest, &bytes).ok()?;
         Some(dest.to_string_lossy().into_owned())
     }
@@ -221,26 +229,41 @@ async fn details(
         }
     }
     if tv {
-        // episode titles for the seasons on disk
+        // every season TMDB lists (specials only when some are on disk): details for the episodes on disk,
+        // and the guide of what isn't, for the missing and upcoming rows
         let mut seasons: Vec<u32> = it.episodes.iter().map(|e| e.season).collect();
+        seasons.extend(v["seasons"].as_array().into_iter().flatten().filter_map(|x| x["season_number"].as_u64()).map(|n| n as u32).filter(|&n| n > 0));
+        seasons.sort();
         seasons.dedup();
+        seasons.truncate(40);
+        let (mut guide, mut fetched) = (Vec::new(), false);
         for sn in seasons {
-            if let Ok(sv) = c.get(&format!("/tv/{tmdb_id}/season/{sn}"), &[]).await {
-                for e in it
-                    .episodes
-                    .iter_mut()
-                    .filter(|e| e.season == sn && (fix || e.title.is_empty()))
-                {
-                    e.title = sv["episodes"]
-                        .as_array()
-                        .and_then(|a| {
-                            a.iter()
-                                .find(|x| x["episode_number"].as_u64() == Some(e.episode as u64))
-                        })
-                        .map(|ev| s(ev, "name"))
-                        .unwrap_or_default();
+            let Ok(sv) = c.get(&format!("/tv/{tmdb_id}/season/{sn}"), &[]).await else { continue };
+            fetched = true;
+            for ev in sv["episodes"].as_array().into_iter().flatten() {
+                let n = ev["episode_number"].as_u64().unwrap_or(0) as u32;
+                guide.push(Absent { season: sn, episode: n, title: s(ev, "name"), aired: s(ev, "air_date"), upcoming: false });
+                let Some(e) = it.episodes.iter_mut().find(|e| e.season == sn && e.episode == n) else { continue };
+                if fix || e.title.is_empty() {
+                    e.title = s(ev, "name");
+                }
+                if fix || e.plot.is_empty() {
+                    e.plot = s(ev, "overview");
+                }
+                if fix || e.aired.is_empty() {
+                    e.aired = s(ev, "air_date");
+                }
+                let still = s(ev, "still_path");
+                if (fix || e.still.is_empty()) && !still.is_empty() {
+                    if let Some(f) = c.image(&still, "w300", &dir.join(format!("{}-{}-still.jpg", it.id, e.id))).await {
+                        e.still = f;
+                    }
                 }
             }
+        }
+        if fetched {
+            it.absent = gaps(&guide, &it.episodes);
+            it.guide_at = now();
         }
     }
     Ok(())
@@ -281,7 +304,11 @@ pub async fn enrich(app: AppHandle) -> Result<(), String> {
         let todo: Vec<_> = d
             .items
             .iter()
-            .filter(|i| !i.tmdb_tried || (i.poster.is_empty() && !i.tmdb_id.is_empty()))
+            .filter(|i| {
+                !i.tmdb_tried
+                    || (i.poster.is_empty() && !i.tmdb_id.is_empty())
+                    || (i.kind == "show" && !i.tmdb_id.is_empty() && now().saturating_sub(i.guide_at) > 7 * 86400)
+            })
             .cloned()
             .collect();
         (
@@ -436,7 +463,7 @@ pub async fn search(app: AppHandle, query: String, kind: String) -> Result<Vec<V
             "year": date.get(0..4).and_then(|y| y.parse::<u32>().ok()).unwrap_or(0),
             "kind": if tv { "show" } else { "movie" },
             "overview": s(r, "overview"),
-            "poster": if poster.is_empty() { String::new() } else { format!("{IMG}/w185{poster}") },
+            "poster": if poster.is_empty() { String::new() } else { format!("{}/w185{poster}", img()) },
         })
     }).collect()
         })

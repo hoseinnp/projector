@@ -31,10 +31,12 @@ pub struct Settings {
     pub trakt_id: String,
     pub trakt_secret: String,
     pub in_app_player: bool,
+    /// blur stills and hide titles and synopses of episodes not watched yet
+    pub spoiler_blur: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
-        Settings { roots: vec![], tmdb_key: String::new(), omdb_key: String::new(), ai_key: String::new(), ai_url: AI_URL.into(), ai_model: AI_MODEL.into(), laserdisc: true, sound: true, motion: true, trakt_id: String::new(), trakt_secret: String::new(), in_app_player: true }
+        Settings { roots: vec![], tmdb_key: String::new(), omdb_key: String::new(), ai_key: String::new(), ai_url: AI_URL.into(), ai_model: AI_MODEL.into(), laserdisc: true, sound: true, motion: true, trakt_id: String::new(), trakt_secret: String::new(), in_app_player: true, spoiler_blur: true }
     }
 }
 
@@ -83,7 +85,12 @@ fn allow_dirs(app: &AppHandle, d: &Data) {
 }
 
 fn snapshot(d: &Data) -> Snapshot {
-    Snapshot { settings: d.settings.clone(), items: d.items.clone(), art_dir: d.dir.join("art").to_string_lossy().into_owned(), trakt: d.trakt.view() }
+    let today = library::date_of(now());
+    let mut items = d.items.clone();
+    for a in items.iter_mut().flat_map(|i| i.absent.iter_mut()) {
+        a.upcoming = library::upcoming(&a.aired, &today);
+    }
+    Snapshot { settings: d.settings.clone(), items, art_dir: d.dir.join("art").to_string_lossy().into_owned(), trakt: d.trakt.view() }
 }
 
 #[tauri::command]

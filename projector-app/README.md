@@ -17,6 +17,10 @@ opens the theater directory to switch rooms.
 Keys: arrows move, Enter chooses, Space plays, Esc goes back (from a root room it opens the directory), F11
 full screen, letters jump in A to Z, `/` opens search (also Search in the theater directory).
 
+On a series, episodes you haven't watched keep their stills blurred and their titles back (Booth switch
+**Spoiler blur**; "Show unwatched" reveals a season). With TMDB details, episodes that aren't on disk show as
+empty seats: missing, or coming with their air date.
+
 Search works offline on title, year, decade, director, cast and plot words. Add your own AI key in the Booth
 (OpenAI, or any OpenAI-compatible server: set its address and model there) to describe a title in plain words
 instead. The key stays in your settings; the request carries only a short catalog of your library, and only
@@ -98,6 +102,7 @@ If the project sits in a very long folder path, MSVC fails with `LNK1104`. Set a
 Test runs: `PROJECTOR_DATA=<folder>` keeps settings and the library in that folder instead of yours, and
 `PROJECTOR_QUERY=play=0&diag=1` plays the first title on start and writes what the player saw to
 `<folder>/diag.txt` (`diag=end` plays straight through instead of seeking and pausing).
+`PROJECTOR_TMDB_URL=<url>` sends TMDB requests and images to a local stand-in server.
 `PROJECTOR_OMDB_URL=<url>` sends OMDb lookups to a local stand-in server instead of omdbapi.com. For search,
 point the Booth's AI address at a local stand-in instead (no extra setting needed).
 

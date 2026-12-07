@@ -184,13 +184,33 @@ body.web #bar .wb { display: none; }
 .eps { position: absolute; right: 5rem; top: 6rem; width: 40rem; bottom: 5rem; display: flex; flex-direction: column; }
 .eps .seasons { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .eps .list { flex: 1; overflow: hidden auto; scrollbar-width: none; padding: .3rem; mask: linear-gradient(180deg, transparent, #000 1.2rem, #000 calc(100% - 2.4rem), transparent); }
-.ep { width: 100%; display: grid; grid-template-columns: 5.4rem 1fr 1.6rem; align-items: center; gap: 1rem; padding: 1rem 1.1rem; border-radius: .35rem; text-align: left; transition: background .2s, box-shadow .2s; }
+.ep { width: 100%; display: grid; grid-template-columns: 1fr 1.6rem; align-items: center; gap: 1rem; padding: .85rem 1.1rem; border-radius: .35rem; text-align: left; transition: background .2s, box-shadow .2s; }
+.stills .ep { grid-template-columns: 7.6rem 1fr 1.6rem; padding: .6rem 1.1rem .6rem .6rem; }
+.ep .st { height: 4.275rem; border-radius: .2rem; overflow: hidden; background: #0d0c11; box-shadow: 0 0 0 1px rgba(255, 255, 255, .06); }
+.ep .st img { width: 100%; height: 100%; object-fit: cover; display: block; transition: filter .6s var(--out), transform .6s var(--out); }
+.ep .st i { display: block; height: 100%; background: radial-gradient(70% 60% at 50% 40%, color-mix(in srgb, var(--tint) 18%, transparent), transparent), repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 4px); }
+.ep .tx { min-width: 0; display: flex; flex-direction: column; gap: .35rem; }
+.ep .tx b { font-size: 1.05rem; font-weight: 400; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ep .tx b code { margin-right: 1rem; }
+.ep .tx small { font-size: .84rem; line-height: 1.35; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* not watched yet: the still stays soft and dim, and only clears a little under focus */
+.ep.spoil .st img { filter: blur(.9rem) saturate(.5) brightness(.6); transform: scale(1.18); }
+.ep.spoil:hover .st img, .ep.spoil:focus-visible .st img, .ep.spoil.kf .st img { filter: blur(.45rem) saturate(.7) brightness(.8); transform: scale(1.1); }
+/* empty seats: episodes TMDB lists that aren't on disk */
+.ep.absent { cursor: default; }
+.ep.absent:hover { background: none; }
+.ep.absent .st { background: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.ep.absent .st i { display: none; }
+.ep.absent .tx b, .ep.absent code { color: var(--faint); opacity: .7; }
+.ep.missing .tx small { color: var(--faint); opacity: .7; }
+.ep.upcoming .tx small { color: color-mix(in srgb, var(--amber) 70%, var(--faint)); }
+.eps .chip.peek { margin-left: auto; opacity: .75; }
+.eps .chip.peek[aria-pressed="true"] { opacity: 1; }
 .ep:hover { background: rgba(243, 239, 230, .06); }
 .ep code { font: 500 .82rem/1 var(--mono); color: var(--faint); letter-spacing: .06em; }
-.ep span { font-size: 1.05rem; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ep.next code { color: var(--amber); }
-.ep.next span { color: var(--paper); }
-.ep.watched span { color: var(--faint); }
+.ep.next .tx b { color: var(--paper); }
+.ep.watched .tx b { color: var(--faint); }
 .ep em { font-style: normal; color: var(--amber); text-align: center; }
 .ep:focus-visible, .ep.kf { background: rgba(243, 239, 230, .1); box-shadow: inset 0 0 0 .14rem var(--amber); }
 
@@ -238,7 +258,7 @@ body.web #bar .wb { display: none; }
 .room.booth { background: radial-gradient(90% 80% at 50% 0%, #1b1712, #08070a 70%); }
 .booth .head { position: absolute; left: 6rem; top: 5rem; }
 .booth .head h1 { font: 300 3rem/1 var(--disp); letter-spacing: .3em; text-transform: uppercase; margin-top: 1rem; }
-.rack { position: absolute; left: 6rem; right: 6rem; top: 13rem; bottom: 5rem; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .85fr); grid-template-rows: minmax(0, 1fr) auto; gap: 1.4rem; }
+.rack { position: absolute; left: 6rem; right: 6rem; top: 13rem; bottom: 5rem; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, .85fr) minmax(0, 1.05fr); grid-template-rows: minmax(0, 1fr) auto; gap: 1.4rem; }
 .rack .reels { grid-area: 1 / 1; } .rack .aip { grid-area: 2 / 1; } .rack .lens { grid-area: 1 / 2 / 3; } .rack .trakt { grid-area: 1 / 3 / 3; } .rack .switches { grid-area: 1 / 4 / 3; }
 .rack .panel { min-width: 0; min-height: 0; }
 .rack .aip, .rack .reels { gap: .75rem; padding-top: 1.7rem; padding-bottom: 1.4rem; }
