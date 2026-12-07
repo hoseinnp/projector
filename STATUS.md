@@ -21,6 +21,12 @@ finished or a new one comes up.
   updater or signing.
 - **Library.** Kodi-style folders on several drives, NFO files and local artwork, messy file names cleaned up.
 - **Metadata.** TMDB with the user's own key, cached locally so it shows offline.
+- **Fix match.** A Fix match button on the detail screen opens a search room (films for a film, series for a
+  series). The query starts as the title and year and searches on entry; a year at the end narrows the search.
+  Picking a result replaces every field (title, year, plot, people, ids, poster, backdrop, episode titles) and
+  saves the new art under new file names, so it shows offline. The pick is marked `fixed`, so a rescan keeps it
+  over NFO files and folder art. If anything fails, the old match stays. Without a TMDB key the button points to
+  the Booth.
 - **Trakt.** Device-code sign-in with your own Trakt API app; watched marks both ways, watchlist shelf, ratings on
   the detail screen, "watching now" scrobble. Changes made offline are queued and sent later.
 - **Playback.**
@@ -51,6 +57,13 @@ The lens cut and the theater directory, in a browser (Edge, the engine WebView2 
 - Enter or Esc pressed again during a cut: one cut only;
 - keyboard, mouse (hover and click) and the wheel on the program board; a simulated controller (D-pad, A, B, Y).
 
+Fix match, in a browser on the demo library (20 checks): no key gives the Booth pointer; Enter or A opens the
+search with results; empty query and no hits show a calm line; Esc or B from the field or the results goes back
+with nothing changed; Enter, A, or a click on a result applies it and the detail screen and library show the new
+title, year and id; the current match is marked; a series searches series; keyboard, mouse and a simulated
+controller. In the built app on throwaway data: no key gives the Booth pointer, a bad key shows "TMDB rejected
+the key" in the search room, an unknown title is refused. `cargo test` covers a fixed match surviving a rescan.
+
 The package: a fresh `pack.ps1 -Zip` gives the exe and DLL side by side; the unzipped copy, run with
 `PROJECTOR_DATA` on a throwaway folder and a one-film test library, played with mpv (`engine: mpv` in
 `diag.txt`) and fell back to WebView2 once the DLL was removed; packing without `vendor/libmpv-2.dll` stops with
@@ -62,7 +75,8 @@ A real large library, the Xbox controller inside the player, multiple monitors, 
 live Trakt account, flicker when switching between apps. For the lens cut and the theater directory: a real Xbox
 controller (only a simulated one), the built app (only a browser), and the directory staying shut while the
 player is open (guarded in code; the browser demo can't run the player). For the package: a PC that has never
-had the app or Rust, and Windows 10 without WebView2.
+had the app or Rust, and Windows 10 without WebView2. For Fix match: a live TMDB search and apply (no TMDB key
+was at hand), so new art, text and ids after a restart are checked only in code and the demo.
 
 ## Roles
 
@@ -74,11 +88,9 @@ had the app or Rust, and Windows 10 without WebView2.
 
 None of these is started.
 
-1. **Fix-match screen.** Correct a title that was matched to the wrong film: search TMDB by hand and pick.
-   Build: hoseinnp. Look: idinkhosravian.
-2. **Audio and subtitle menu** in the player, replacing the S/A cycling with a proper list. Build: hoseinnp.
+1. **Audio and subtitle menu** in the player, replacing the S/A cycling with a proper list. Build: hoseinnp.
    Look: idinkhosravian.
-3. **Real era covers** for the load sequence. idinkhosravian picks the style and the image source; hoseinnp wires
+2. **Real era covers** for the load sequence. idinkhosravian picks the style and the image source; hoseinnp wires
    them in.
 
 Later, from the original plan:

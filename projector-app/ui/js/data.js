@@ -89,6 +89,20 @@ const call = async (cmd, args = {}) => {
     case 'play': setTimeout(() => emit('player-closed', { id: args.id, episode: args.episode, seconds: 5400, ok: true }), 6000); return null;
     case 'fetch_metadata': throw 'Metadata needs the desktop app.';
     case 'trakt_connect': throw 'Trakt needs the desktop app.';
+    // hand matching against the demo titles themselves; posters need the desktop app
+    case 'tmdb_search': {
+      if (!demo.settings.tmdbKey) throw 'Add a TMDB key in the Booth first.';
+      const show = args.kind === 'show', words = args.query.toLowerCase().replace(/\b(18|19|20)\d\d\b/g, '').trim();
+      if (!words) return [];
+      return (show ? DEMO_SHOWS : DEMO).map((d, i) => ({ id: 't' + (show ? 900 + i : 100 + i), title: d.title, original: '', year: d.year, kind: args.kind, overview: d.plot, poster: '' }))
+        .filter(r => r.title.toLowerCase().includes(words) || words.split(/\s+/).every(w => r.title.toLowerCase().includes(w)));
+    }
+    case 'tmdb_fix': {
+      const it = demo.items.find(i => i.id === args.id), show = it.kind === 'show', k = +args.tmdbId.slice(1) - (show ? 900 : 100), d = (show ? DEMO_SHOWS : DEMO)[k];
+      if (!d) throw 'TMDB has no title with that id.';
+      Object.assign(it, { title: d.title, year: d.year, genres: d.genres, plot: d.plot, director: d.director, runtime: d.runtime || 0, rating: d.rating || 0, tmdbId: args.tmdbId, source: 'fixed' });
+      return structuredClone(demo);
+    }
     case 'open_in_app': { const it = demo.items.find(i => i.id === args.id); return args.episode ? it.episodes.find(e => e.id === args.episode).path : it.path; }
     case 'set_progress': { const it = demo.items.find(i => i.id === args.id), t = args.episode ? it.episodes.find(e => e.id === args.episode) : it; t.resume = args.position; t.length = args.length; return null; }
     case 'subtitles': return [{ label: 'English', lang: 'en', vtt: 'WEBVTT\n\n00:00:01.000 --> 00:00:09.000\nThis is how subtitles look in Projector.\n' }];
@@ -107,6 +121,8 @@ export const api = {
   play: (id, episode) => call('play', { id, episode: episode || null }),
   reveal: path => call('reveal', { path }),
   fetchMeta: () => call('fetch_metadata'),
+  tmdbSearch: (query, kind) => call('tmdb_search', { query, kind }),
+  tmdbFix: (id, tmdbId) => call('tmdb_fix', { id, tmdbId }),
   openInApp: (id, episode) => call('open_in_app', { id, episode: episode || null }),
   progress: (id, episode, position, length) => call('set_progress', { id, episode: episode || null, position: Math.floor(position), length: Math.floor(length) }),
   scrobble: (id, episode, action, progress) => call('player_scrobble', { id, episode: episode || null, action, progress }),

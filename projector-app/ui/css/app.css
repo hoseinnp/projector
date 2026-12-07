@@ -192,6 +192,34 @@ body.web #bar .wb { display: none; }
 .ep em { font-style: normal; color: var(--amber); text-align: center; }
 .ep:focus-visible, .ep.kf { background: rgba(243, 239, 230, .1); box-shadow: inset 0 0 0 .14rem var(--amber); }
 
+/* ---------- fix match ---------- */
+.room.match .bg img.on { opacity: .42; }
+.match .col { position: absolute; left: 6rem; top: 5.6rem; bottom: 4.6rem; width: 50rem; display: flex; flex-direction: column; }
+.match h1 { font: 300 3.2rem/1 var(--disp); letter-spacing: .24em; text-transform: uppercase; margin-top: 1.1rem; }
+.match .now { margin-top: 1rem; color: var(--dim); font-size: 1.05rem; }
+.match .now b { color: var(--paper); font-weight: 500; }
+.match .now code { margin-left: .5rem; font: 400 .78rem/1 var(--mono); color: var(--faint); letter-spacing: .06em; }
+.match .field { margin-top: 1.8rem; }
+.match .field input { height: 3.4rem; font-size: 1rem; }
+.match .field input::-webkit-search-cancel-button { display: none; }
+.match .status { margin-top: .8rem; min-height: 1.5em; color: var(--faint); }
+.match .list { flex: 1; margin-top: .4rem; overflow: hidden auto; scrollbar-width: none; padding: .3rem; mask: linear-gradient(180deg, transparent, #000 .8rem, #000 calc(100% - 2.4rem), transparent); }
+.hit { width: 100%; display: grid; grid-template-columns: 3.6rem 1fr auto; align-items: center; gap: 1.2rem; padding: .6rem 1rem .6rem .6rem; border-radius: .35rem; text-align: left; transition: background .2s, box-shadow .2s; }
+.hit:hover { background: rgba(243, 239, 230, .06); }
+.hit:focus-visible, .hit.kf { background: rgba(243, 239, 230, .1); box-shadow: inset 0 0 0 .14rem var(--amber); }
+.hit .th { width: 3.6rem; height: 5.4rem; border-radius: .2rem; overflow: hidden; background: #111015; box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 .6rem 1.2rem -.4rem rgba(0, 0, 0, .8); }
+.hit .th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hit .th i { display: block; height: 100%; background: radial-gradient(70% 50% at 50% 30%, color-mix(in srgb, var(--tint) 28%, transparent), transparent), repeating-linear-gradient(0deg, rgba(255, 255, 255, .03) 0 1px, transparent 1px 4px); }
+.hit .tx { min-width: 0; display: flex; flex-direction: column; gap: .3rem; }
+.hit .tx b { font-size: 1.15rem; font-weight: 500; color: var(--paper); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hit .tx small { font: 500 .74rem/1.2 var(--disp); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.hit .tx em { font-style: normal; font-size: .88rem; line-height: 1.4; color: var(--dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hit .cur { font: 500 .68rem/1 var(--disp); letter-spacing: .16em; text-transform: uppercase; color: var(--amber); padding: .35rem .55rem; border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent); border-radius: .25rem; }
+.match .pick { position: absolute; right: 7rem; top: 8rem; width: 23rem; }
+.match .pick .poster { height: 34.5rem; border-radius: .4rem; overflow: hidden; transform: perspective(90rem) rotateY(-9deg); box-shadow: 0 3rem 6rem -1rem rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 255, 255, .06); background: #0b0a0e; }
+.match .pick .poster img, .match .pick .poster .gen { width: 100%; height: 100%; object-fit: cover; }
+.match .pick p { margin-top: 1.6rem; text-align: center; font: 500 .72rem/1 var(--disp); letter-spacing: .2em; text-transform: uppercase; color: var(--faint); }
+
 /* ---------- surprise ---------- */
 .surprise .slot { position: absolute; left: 11rem; top: calc(50% - 17rem); width: 23rem; height: 34.5rem; overflow: hidden; border-radius: .5rem;
   box-shadow: 0 0 0 1px rgba(243, 239, 230, .1), 0 3rem 6rem -1rem rgba(0, 0, 0, .9); background: #0b0a0e; }
