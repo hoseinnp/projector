@@ -109,6 +109,13 @@ pub struct Item {
     /// series: TMDB episodes not on disk, and when the season lists were last fetched
     pub absent: Vec<Absent>,
     pub guide_at: u64,
+    /// TheTVDB id (Fanart.tv looks series up by it), and Fanart.tv's clear logo and clear art, saved locally
+    pub tvdb_id: String,
+    pub logo: String,
+    pub clearart: String,
+    pub fanart_tried: bool,
+    /// the poster was picked by hand on the Find cover screen: it wins over NFO, folder and TMDB art
+    pub hand_poster: bool,
 }
 
 const VIDEO: &[&str] = &[
@@ -441,6 +448,15 @@ pub fn scan(roots: &[String], old: &[Item]) -> Vec<Item> {
             fill(&mut it.director, &p.director);
             fill(&mut it.tmdb_id, &p.tmdb_id);
             fill(&mut it.imdb_id, &p.imdb_id);
+            fill(&mut it.tvdb_id, &p.tvdb_id);
+            fill(&mut it.logo, &p.logo);
+            fill(&mut it.clearart, &p.clearart);
+            it.fanart_tried = p.fanart_tried;
+            if p.hand_poster {
+                // a cover picked by hand on the Find cover screen wins over the folder's poster
+                it.poster = p.poster.clone();
+                it.hand_poster = true;
+            }
             fill(&mut it.mpaa, &p.mpaa);
             if it.genres.is_empty() {
                 it.genres = p.genres.clone();
@@ -631,6 +647,12 @@ mod tests {
         let ch = scan(&roots, &old).into_iter().find(|i| i.kind == "show").unwrap();
         assert!(ch.episodes.iter().find(|e| e.episode == 1).unwrap().still.ends_with("S01E01-thumb.jpg"));
         assert_eq!(ch.absent.iter().map(|a| a.episode).collect::<Vec<_>>(), vec![3]);
+        // a cover picked by hand beats the folder's poster.jpg; the logo and clear art stay too
+        let mut old = items.clone();
+        let h = old.iter_mut().find(|i| i.title == "Heat").unwrap();
+        (h.poster, h.hand_poster, h.logo, h.clearart, h.fanart_tried) = ("art/x-cover-abc.jpg".into(), true, "art/x-logo.png".into(), "art/x-clearart.png".into(), true);
+        let heat = scan(&roots, &old).into_iter().find(|i| i.title == "Heat").unwrap();
+        assert_eq!((heat.poster.as_str(), heat.hand_poster, heat.logo.as_str(), heat.clearart.as_str(), heat.fanart_tried), ("art/x-cover-abc.jpg", true, "art/x-logo.png", "art/x-clearart.png", true));
         // OMDb scores survive a rescan
         let mut old = items.clone();
         let a = old.iter_mut().find(|i| i.title == "Alien").unwrap();
@@ -663,6 +685,8 @@ mod tests {
         assert_eq!((v[0].episodes[0].still.as_str(), v[0].absent.len(), v[0].guide_at), ("", 0, 0));
         let s: crate::Settings = serde_json::from_str(r#"{"roots":[],"sound":false}"#).unwrap();
         assert!(s.spoiler_blur, "spoiler blur is on unless switched off");
+        assert_eq!(s.fanart_key, "");
+        assert!(!v[0].hand_poster && v[0].logo.is_empty() && v[0].tvdb_id.is_empty());
     }
 
     #[test]

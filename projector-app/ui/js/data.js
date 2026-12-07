@@ -73,7 +73,7 @@ function demoState() {
   });
   // demo Trakt account, so the watchlist shelf and ratings can be seen in a browser
   const trakt = { user: 'demo', lastSync: 1700002000, watchlist: ['d3', 'd12', 'd27', 'd33', 'd36'], ratings: { d6: 9 }, pending: 0 };
-  return { settings: { roots: ['C:\\Films', 'D:\\Series'], tmdbKey: '', omdbKey: '', aiKey: '', aiUrl: 'https://api.openai.com/v1', aiModel: 'gpt-4.1-mini', laserdisc: true, sound: true, motion: true, traktId: '', traktSecret: '', inAppPlayer: true, spoilerBlur: true }, items, artDir: '', trakt };
+  return { settings: { roots: ['C:\\Films', 'D:\\Series'], tmdbKey: '', omdbKey: '', fanartKey: '', aiKey: '', aiUrl: 'https://api.openai.com/v1', aiModel: 'gpt-4.1-mini', laserdisc: true, sound: true, motion: true, traktId: '', traktSecret: '', inAppPlayer: true, spoilerBlur: true }, items, artDir: '', trakt };
 }
 
 let demo = null;
@@ -107,6 +107,13 @@ const call = async (cmd, args = {}) => {
       return (show ? DEMO_SHOWS : DEMO).map((d, i) => ({ id: 't' + (show ? 900 + i : 100 + i), title: d.title, original: '', year: d.year, kind: args.kind, overview: d.plot, poster: '' }))
         .filter(r => r.title.toLowerCase().includes(words) || words.split(/\s+/).every(w => r.title.toLowerCase().includes(w)));
     }
+    case 'cover_search': {
+      // the demo has no TMDB: generated stand-ins, so the screen can be tried
+      if (!demo.settings.tmdbKey) throw 'Add a TMDB key in the Booth first.';
+      const it = demo.items.find(i => i.id === args.id);
+      return Array.from({ length: 10 }, (_, k) => ({ path: `/demo-${k}.jpg`, thumb: '', title: it.title, year: it.year, note: k % 3 ? 'EN · 2000×3000' : 'No text · 1400×2100' }));
+    }
+    case 'cover_apply': { const it = demo.items.find(i => i.id === args.id); it.handPoster = true; return structuredClone(demo); }
     case 'tmdb_fix': {
       const it = demo.items.find(i => i.id === args.id), show = it.kind === 'show', k = +args.tmdbId.slice(1) - (show ? 900 : 100), d = (show ? DEMO_SHOWS : DEMO)[k];
       if (!d) throw 'TMDB has no title with that id.';
@@ -133,6 +140,8 @@ export const api = {
   fetchMeta: () => call('fetch_metadata'),
   tmdbSearch: (query, kind) => call('tmdb_search', { query, kind }),
   askLibrary: query => call('ask_library', { query }),
+  coverSearch: (id, query) => call('cover_search', { id, query }),
+  coverApply: (id, path) => call('cover_apply', { id, path }),
   tmdbFix: (id, tmdbId) => call('tmdb_fix', { id, tmdbId }),
   openInApp: (id, episode) => call('open_in_app', { id, episode: episode || null }),
   progress: (id, episode, position, length) => call('set_progress', { id, episode: episode || null, position: Math.floor(position), length: Math.floor(length) }),

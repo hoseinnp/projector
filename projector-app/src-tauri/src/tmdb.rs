@@ -107,6 +107,15 @@ async fn details(
         }
     };
     put(&mut it.imdb_id, imdb);
+    if tv {
+        if let Some(t) = v["external_ids"]["tvdb_id"].as_u64() {
+            put(&mut it.tvdb_id, t.to_string());
+        }
+    }
+    if fix {
+        // another title now: its logo, clear art and hand-picked cover belonged to the old one
+        (it.logo, it.clearart, it.fanart_tried, it.hand_poster) = Default::default();
+    }
     put(
         &mut it.original_title,
         s(
@@ -276,6 +285,11 @@ fn store(d: &mut Data, mut it: Item) {
         it.last_played = slot.last_played;
         it.resume = slot.resume;
         it.length = slot.length;
+        if slot.hand_poster && it.tmdb_id == slot.tmdb_id {
+            // a cover picked by hand while TMDB was being asked stays
+            it.poster = slot.poster.clone();
+            it.hand_poster = true;
+        }
         if it.imdb_id == slot.imdb_id {
             it.imdb_rating = slot.imdb_rating.clone();
             it.rt_rating = slot.rt_rating.clone();
@@ -470,6 +484,84 @@ pub async fn search(app: AppHandle, query: String, kind: String) -> Result<Vec<V
         .unwrap_or_default())
 }
 
+/// TheTVDB id of a TMDB series, which Fanart.tv looks series up by.
+pub async fn tvdb_id(key: &str, tmdb_id: &str) -> Option<String> {
+    let v = client(key.to_string()).ok()?.get(&format!("/tv/{tmdb_id}/external_ids"), &[]).await.ok()?;
+    v["tvdb_id"].as_u64().map(|t| t.to_string())
+}
+
+/// Covers to choose from on the Find cover screen: the title's own TMDB posters (English and textless first),
+/// then the main poster of each search result for `query`.
+pub async fn covers(app: AppHandle, id: String, query: String) -> Result<Vec<Value>, String> {
+    let (key, item, _) = key_and_item(&app, Some(&id))?;
+    let it = item.ok_or("That title is no longer in the library.")?;
+    let c = client(key)?;
+    let tv = it.kind == "show";
+    let kind = if tv { "tv" } else { "movie" };
+    let mut out: Vec<Value> = Vec::new();
+    let mut add = |path: String, title: String, year: u32, note: String| {
+        if !path.is_empty() && !out.iter().any(|o| o["path"] == path.as_str()) {
+            out.push(serde_json::json!({ "path": path, "thumb": format!("{}/w342{path}", img()), "title": title, "year": year, "note": note }));
+        }
+    };
+    if !it.tmdb_id.is_empty() {
+        match c.get(&format!("/{kind}/{}/images", it.tmdb_id), &[("include_image_language", "en,null".into())]).await {
+            Ok(v) => {
+                let mut ps: Vec<&Value> = v["posters"].as_array().map(|a| a.iter().collect()).unwrap_or_default();
+                ps.sort_by(|a, b| b["vote_average"].as_f64().unwrap_or(0.0).total_cmp(&a["vote_average"].as_f64().unwrap_or(0.0)));
+                for p in ps.into_iter().take(30) {
+                    let lang = if p["iso_639_1"].is_null() { "No text".to_string() } else { s(p, "iso_639_1").to_uppercase() };
+                    add(s(p, "file_path"), it.title.clone(), it.year, format!("{lang} · {}×{}", p["width"].as_u64().unwrap_or(0), p["height"].as_u64().unwrap_or(0)));
+                }
+            }
+            Err(e) if e.contains("rejected") => return Err(e),
+            Err(_) => {}
+        }
+    }
+    let (text, year) = split_year(&query);
+    if !text.is_empty() {
+        let mut q = vec![("query", text), ("include_adult", "false".into())];
+        if let Some(y) = year {
+            q.push((if tv { "first_air_date_year" } else { "year" }, y.to_string()));
+        }
+        let v = c.get(&format!("/search/{kind}"), &q).await?;
+        for r in v["results"].as_array().into_iter().flatten().take(12) {
+            let date = s(r, if tv { "first_air_date" } else { "release_date" });
+            add(s(r, "poster_path"), s(r, if tv { "name" } else { "title" }), date.get(0..4).and_then(|y| y.parse().ok()).unwrap_or(0), "Main poster".into());
+        }
+    }
+    Ok(out)
+}
+
+/// A TMDB image path as the cover search gives it: "/" and a plain file name.
+pub fn cover_path_ok(p: &str) -> bool {
+    let name = p.strip_prefix('/').unwrap_or("");
+    !name.is_empty() && name.len() < 120 && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.') && !name.contains("..") && (name.ends_with(".jpg") || name.ends_with(".png"))
+}
+
+/// Saves the picked cover locally and makes it the poster; it wins over NFO, folder and TMDB art from now on.
+pub async fn set_cover(app: AppHandle, id: String, path: String) -> Result<(), String> {
+    if !cover_path_ok(&path) {
+        return Err("That isn't a cover from the search.".into());
+    }
+    let (key, item, dir) = key_and_item(&app, Some(&id))?;
+    let it = item.ok_or("That title is no longer in the library.")?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let dest = dir.join(format!("{}-cover-{}", it.id, &path[1..]));
+    let f = client(key)?.image(&path, "w780", &dest).await.ok_or("Couldn't download that cover. The old one stays.")?;
+    let st = app.state::<AppState>();
+    let mut d = st.0.lock().unwrap();
+    let slot = d.items.iter_mut().find(|x| x.id == id).ok_or("That title is no longer in the library.")?;
+    let old = std::mem::replace(&mut slot.poster, f.clone());
+    slot.hand_poster = true;
+    save(&d)?;
+    // a cover we downloaded ourselves goes; the user's own files stay
+    if !old.is_empty() && old != f && Path::new(&old).starts_with(&dir) {
+        let _ = fs::remove_file(&old);
+    }
+    Ok(())
+}
+
 /// Replaces an item's match with the one picked by hand. Nothing is changed unless every step succeeds.
 pub async fn fix(app: AppHandle, id: String, tmdb_id: String) -> Result<(), String> {
     let (key, item, dir) = key_and_item(&app, Some(&id))?;
@@ -494,7 +586,17 @@ pub async fn fix(app: AppHandle, id: String, tmdb_id: String) -> Result<(), Stri
 
 #[cfg(test)]
 mod tests {
-    use super::split_year;
+    use super::{cover_path_ok, split_year};
+
+    #[test]
+    fn cover_paths() {
+        assert!(cover_path_ok("/kqjL17yufvn9OVLyXYpvtyrFfak.jpg"));
+        assert!(!cover_path_ok("/../../etc/passwd.jpg"));
+        assert!(!cover_path_ok("https://evil.example/x.jpg"));
+        assert!(!cover_path_ok("/a/b.jpg"));
+        assert!(!cover_path_ok("/x.exe"));
+        assert!(!cover_path_ok("/"));
+    }
     #[test]
     fn year_in_query() {
         assert_eq!(split_year("heat 1995"), ("heat".into(), Some(1995)));
