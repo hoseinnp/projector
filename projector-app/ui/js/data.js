@@ -70,7 +70,7 @@ function demoState() {
   });
   // demo Trakt account, so the watchlist shelf and ratings can be seen in a browser
   const trakt = { user: 'demo', lastSync: 1700002000, watchlist: ['d3', 'd12', 'd27', 'd33', 'd36'], ratings: { d6: 9 }, pending: 0 };
-  return { settings: { roots: ['C:\\Films', 'D:\\Series'], tmdbKey: '', laserdisc: true, sound: true, motion: true, traktId: '', traktSecret: '', inAppPlayer: true }, items, artDir: '', trakt };
+  return { settings: { roots: ['C:\\Films', 'D:\\Series'], tmdbKey: '', omdbKey: '', laserdisc: true, sound: true, motion: true, traktId: '', traktSecret: '', inAppPlayer: true }, items, artDir: '', trakt };
 }
 
 let demo = null;

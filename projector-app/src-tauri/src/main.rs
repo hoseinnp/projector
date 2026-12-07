@@ -2,6 +2,7 @@
 
 mod library;
 mod mpv;
+mod omdb;
 mod tmdb;
 mod trakt;
 
@@ -18,6 +19,7 @@ use tauri_plugin_dialog::DialogExt;
 pub struct Settings {
     pub roots: Vec<String>,
     pub tmdb_key: String,
+    pub omdb_key: String,
     pub laserdisc: bool,
     pub sound: bool,
     pub motion: bool,
@@ -27,7 +29,7 @@ pub struct Settings {
 }
 impl Default for Settings {
     fn default() -> Self {
-        Settings { roots: vec![], tmdb_key: String::new(), laserdisc: true, sound: true, motion: true, trakt_id: String::new(), trakt_secret: String::new(), in_app_player: true }
+        Settings { roots: vec![], tmdb_key: String::new(), omdb_key: String::new(), laserdisc: true, sound: true, motion: true, trakt_id: String::new(), trakt_secret: String::new(), in_app_player: true }
     }
 }
 
@@ -279,7 +281,18 @@ fn reveal(path: String) -> Result<(), String> {
 
 #[tauri::command]
 async fn fetch_metadata(app: AppHandle) -> Result<(), String> {
-    tmdb::enrich(app).await
+    let (tmdb, omdb) = {
+        let st = app.state::<AppState>();
+        let d = st.0.lock().unwrap();
+        (!d.settings.tmdb_key.trim().is_empty(), !d.settings.omdb_key.trim().is_empty())
+    };
+    if !tmdb && !omdb {
+        return Err("Add a TMDB or OMDb key in the Booth first.".into());
+    }
+    if tmdb {
+        tmdb::enrich(app.clone()).await?;
+    }
+    omdb::rate(app, None).await
 }
 
 #[tauri::command]
@@ -289,7 +302,9 @@ async fn tmdb_search(app: AppHandle, query: String, kind: String) -> Result<Vec<
 
 #[tauri::command]
 async fn tmdb_fix(app: AppHandle, id: String, tmdb_id: String) -> Result<Snapshot, String> {
-    tmdb::fix(app.clone(), id, tmdb_id).await?;
+    tmdb::fix(app.clone(), id.clone(), tmdb_id).await?;
+    // the new match's scores; if OMDb can't be reached they come with the next fetch
+    let _ = omdb::rate(app.clone(), Some(id)).await;
     Ok(snapshot(&app.state::<AppState>().0.lock().unwrap()))
 }
 

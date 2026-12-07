@@ -27,6 +27,12 @@ finished or a new one comes up.
   that can be replaced file for file (its README says how). **Default art, pending idinkhosravian's final pass.**
 - **Library.** Kodi-style folders on several drives, NFO files and local artwork, messy file names cleaned up.
 - **Metadata.** TMDB with the user's own key, cached locally so it shows offline.
+- **OMDb scores.** With the user's own free OMDb key (Booth, under the TMDB key), Fetch details adds IMDb, Rotten
+  Tomatoes and Metacritic scores to each title, and the detail screen shows the ones OMDb has as quiet chips in
+  the meta row (IMDb 7.8 · RT 92% · MC 74). Lookups go by IMDb id, else title, year and type, for films and series
+  (series usually have IMDb only). Scores are saved on the item, so they show offline and without a key, survive a
+  rescan, and are fetched again after Fix match picks another title. Each title is asked once; a bad key, the
+  daily limit or no network stops the run with a message and keeps what was saved.
 - **Fix match.** A Fix match button on the detail screen opens a search room (films for a film, series for a
   series). The query starts as the title and year and searches on entry; a year at the end narrows the search.
   Picking a result replaces every field (title, year, plot, people, ids, poster, backdrop, episode titles) and
@@ -90,6 +96,14 @@ The package: a fresh `pack.ps1 -Zip` gives the exe and DLL side by side; the unz
 `diag.txt`) and fell back to WebView2 once the DLL was removed; packing without `vendor/libmpv-2.dll` stops with
 the README pointer; `cargo test` passes.
 
+OMDb scores, in the packed app on a throwaway `PROJECTOR_DATA` with a local stand-in for OMDb
+(`PROJECTOR_OMDB_URL`): a key typed in the Booth is saved and Fetch details (no TMDB key) stores the scores and
+IMDb id; a second fetch asks nothing more; relaunched with no key and OMDb unreachable, the detail screen still
+shows IMDb, RT and MC; a bad key (stand-in and the real omdbapi.com) and no network give a calm message and keep
+scores and poster. `cargo test` covers reading OMDb replies (N/A, Metacritic only in Ratings, errors), scores
+surviving a rescan, and an old library without the new fields loading. The browser demo shows no errors
+without OMDb.
+
 ### Not tested yet
 
 A real large library, the Xbox controller inside the player, multiple monitors, resizing the window by hand, a
@@ -100,7 +114,9 @@ had the app or Rust, and Windows 10 without WebView2. For Fix match: a live TMDB
 was at hand), so new art, text and ids after a restart are checked only in code and the demo. For the track
 menu: hearing the switch (checked through mpv's reported track, not by ear), a real Xbox controller, PGS or ASS
 subtitles, and the WebView2 fallback inside the built app (only in Edge). For era covers: the built app and real posters
-from a TMDB library (only stand-in posters in a browser).
+from a TMDB library (only stand-in posters in a browser). For OMDb scores: a real key (the built app was tested
+against a local stand-in for OMDb, plus the real OMDb with a made-up key), a series lookup in the app (covered
+by a unit test), and the refetch after Fix match (no TMDB key at hand).
 
 ## Roles
 
@@ -117,7 +133,7 @@ None of these is started.
 
 Later, from the original plan:
 
-- Fanart.tv logos and clear art, OMDb ratings (IMDb, RT, MC), web cover search;
+- Fanart.tv logos and clear art, web cover search;
 - plain-words search, using the user's own AI key;
 - spoiler blur on episode stills, missing and upcoming episodes.
 

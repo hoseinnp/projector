@@ -253,6 +253,15 @@ fn store(d: &mut Data, mut it: Item) {
         it.last_played = slot.last_played;
         it.resume = slot.resume;
         it.length = slot.length;
+        if it.imdb_id == slot.imdb_id {
+            it.imdb_rating = slot.imdb_rating.clone();
+            it.rt_rating = slot.rt_rating.clone();
+            it.mc_rating = slot.mc_rating.clone();
+            it.omdb_tried = slot.omdb_tried;
+        } else {
+            // a different title now: its scores are fetched again
+            (it.imdb_rating, it.rt_rating, it.mc_rating, it.omdb_tried) = Default::default();
+        }
         for e in it.episodes.iter_mut() {
             if let Some(o) = slot.episodes.iter().find(|o| o.id == e.id) {
                 e.state = o.state.clone();
