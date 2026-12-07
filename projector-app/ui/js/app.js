@@ -195,6 +195,7 @@ document.addEventListener('keydown', e => {
     else if (k === 'up' || k === 'down') { e.preventDefault(); setKbd(true); spatial(k, cur.el); }
     return;
   }
+  if (e.key === '/' && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); return openSearch(); }
   if (!k) { if (e.key.length === 1 && /\w/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) cur?.letter?.(e.key.toLowerCase()); return; }
   e.preventDefault();
   setKbd(true);
@@ -293,6 +294,7 @@ const STOPS = [
   ['eras', 'Eras and years', () => `${Object.keys(ERA).length - (L.settings.laserdisc ? 0 : 1)} formats`, 'From film reels to 4K'],
   ['continue', 'Continue', () => `${inProgress().length} in progress`, 'Pick up where you left off'],
   ['surprise', 'Surprise me', () => `${pool().length} unwatched`, 'Let the projector choose'],
+  ['search', 'Search', () => L.settings.aiKey ? 'Plain words' : 'Titles and names', 'Describe it the way you remember it'],
   ['booth', 'Booth', () => `${L.settings.roots.length} folder${L.settings.roots.length === 1 ? '' : 's'}`, 'Folders, details and switches'],
 ];
 const ERA_HUE = { film: '#ffd38a', vhs: '#4f78ff', ld: '#ffb45a', dvd: '#2a5cff', br: '#1d6bff', k: '#ff8a3d' };
@@ -419,7 +421,7 @@ function browse(id, name, base, chips, opts = {}) {
       this.el.style.setProperty('--room', base);
       this.el.innerHTML = `<div class="bg"><div class="base"></div>${opts.world ? '<div class="world"><div class="scene"></div><div class="scr"><img alt=""></div></div>' : ''}<img alt=""><img alt=""><div class="tint"></div><div class="scrim"></div></div>
         <div class="info"></div><div class="chips"></div><div class="rail"><div class="track"></div></div><div class="vig"></div>
-        ${hints([['Enter', 'Details'], ['Space', 'Play'], ['▲', 'Shelves'], ['Esc', 'Directory']])}`;
+        ${hints([['Enter', 'Details'], ['Space', 'Play'], ['▲', 'Shelves'], ['/', 'Search'], ['Esc', 'Directory']])}`;
       this.track = $('.track', this.el); this.chipsEl = $('.chips', this.el); this.info = $('.info', this.el);
       this.track.addEventListener('focusin', e => { const c = e.target.closest('.card'); if (c) this.setI(+c.dataset.i, kbd || this.edge(c)); });
       this.track.addEventListener('mouseover', e => { const c = e.target.closest('.card'); if (c && !kbd && document.activeElement !== c) c.focus({ preventScroll: true }); });
@@ -682,6 +684,86 @@ room('match', {
   letter(c) { const q = $('#mq', this.el); q.focus({ preventScroll: true }); q.value += c; },
 });
 
+// ---------- search: the library by title, name or plain words ----------
+function openSearch() {
+  if (loading() || busy || modal.open || cur?.id === 'player') return;
+  if (cur?.id === 'search') return $('#sq', cur.el).focus({ preventScroll: true });
+  if (dir.open) dir.hide(true);
+  SFX.select();
+  go('search');
+}
+room('search', {
+  name: 'Search', seq: 0, hits: [],
+  build() {
+    this.el.classList.add('match');
+    this.el.innerHTML = `<div class="bg"><div class="base"></div><img alt=""><img alt=""><div class="tint"></div><div class="scrim"></div></div>
+      <div class="col"><div class="kicker"><i></i>Search</div><h1>What are we watching?</h1><p class="now"></p>
+        <div class="field"><label for="sq">Your library</label><input id="sq" type="search" spellcheck="false" autocomplete="off"></div>
+        <div class="status" aria-live="polite"></div><div class="list" role="list"></div></div>
+      <div class="pick"><div class="poster"></div><p></p></div><div class="vig"></div>${hints([['Enter', 'Search · Open'], ['↓', 'Results'], ['Esc', 'Back']])}`;
+    const q = $('#sq', this.el), list = $('.list', this.el);
+    q.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); setKbd(true); this.search(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); q.blur(); back(); }
+    });
+    list.onclick = e => { const b = e.target.closest('.hit'); if (b) this.open(b.dataset.id); };
+    list.addEventListener('focusin', e => { const b = e.target.closest('.hit'); if (b) this.preview(byId(b.dataset.id)); });
+    list.addEventListener('mouseover', e => { const b = e.target.closest('.hit'); if (b && !kbd && this.shownHit !== b) { this.shownHit = b; this.preview(byId(b.dataset.id)); } });
+  },
+  enter(arg, back) {
+    if (back && !this.dirty) return;
+    this.dirty = false;
+    const ai = !!L.settings.aiKey;
+    $('.now', this.el).innerHTML = ai ? 'Describe it in plain words: a plot, a mood, a decade, who is in it, what you haven’t finished.'
+      : 'Type a title, a year or a name. <b>Add an AI key in the Booth</b> to describe it in plain words instead.';
+    $('#sq', this.el).placeholder = ai ? 'The rainy one with the two sisters…' : 'Title, year, director or actor';
+    if (back) return this.render(); // came back from a title: keep the search, refresh what changed
+    $('#sq', this.el).value = ''; this.hits = []; this.render(); $('.status', this.el).textContent = '';
+  },
+  shown(back) { if (!back || !this.el.contains(document.activeElement)) $('#sq', this.el).focus({ preventScroll: true }); },
+  async search(focusFirst) {
+    const q = $('#sq', this.el).value.trim(), st = $('.status', this.el), n = ++this.seq;
+    if (!q) { this.hits = []; this.render(); st.textContent = 'Type something to search for.'; return; }
+    st.textContent = L.settings.aiKey ? 'Asking about your library…' : 'Searching…';
+    let r;
+    try { r = await api.askLibrary(q); }
+    catch (e) { if (n === this.seq) { st.textContent = String(e); SFX.error(); } return; }
+    if (n !== this.seq || cur !== this) return; // a newer search, or the user left
+    this.hits = r.ids.map(byId).filter(Boolean);
+    this.render(true);
+    st.textContent = r.note || (this.hits.length ? `${this.hits.length} in your library${r.ai ? ', best match first' : ''}` : `Nothing in your library for “${q}”.${r.ai ? '' : ' Try a title, a year or a name.'}`);
+    if (r.note) SFX.error();
+    if (focusFirst && this.hits.length) { $('.hit', this.el).focus({ preventScroll: true }); SFX.tick(); }
+  },
+  render(animate) {
+    const list = $('.list', this.el);
+    list.innerHTML = this.hits.map(it => `<button class="hit" role="listitem" data-id="${esc(it.id)}">
+      <span class="th">${it.poster ? `<img src="${esc(art(it.poster))}" loading="lazy" decoding="async" alt="">` : '<i></i>'}</span>
+      <span class="tx"><b>${esc(it.title)}</b><small>${[it.year || 'Year unknown', it.kind === 'show' ? 'Series' : 'Film', it.state === 'watched' ? 'Watched' : inProgress().includes(it) && 'In progress'].filter(Boolean).map(x => esc(String(x))).join(' · ')}</small>${it.plot ? `<em>${esc(it.plot)}</em>` : ''}</span></button>`).join('');
+    if (animate && motion()) $$('.hit', list).forEach((b, i) => b.animate([{ opacity: 0, transform: 'translateY(.5rem)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: i * 35, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }));
+    this.preview(this.hits[0]);
+  },
+  // the poster on the right and the room's light follow the result under focus
+  preview(it) {
+    const box = $('.pick', this.el);
+    box.style.visibility = it ? '' : 'hidden';
+    if (!it) return;
+    this.el.style.setProperty('--tint', FAM[famOf(it)].acc);
+    backdrop($('.bg', this.el), it);
+    $('.poster', box).innerHTML = posterHTML(it, false);
+    $('p', box).textContent = 'Enter to open';
+    if (motion()) $('.poster', box).animate([{ opacity: .3, filter: 'blur(.6rem)' }, { opacity: 1, filter: 'none' }], { duration: 320, easing: 'cubic-bezier(.16,1,.3,1)' });
+  },
+  open(id) { const it = byId(id); if (!it) return; SFX.select(); go('detail', it); },
+  key(k) {
+    const a = document.activeElement;
+    if (k === 'ok' && a?.id === 'sq') { this.search(true); return true; }
+    if (k === 'up' && a?.classList.contains('hit') && !a.previousElementSibling) { $('#sq', this.el).focus({ preventScroll: true }); SFX.tick(); return true; }
+    return false;
+  },
+  letter(c) { const q = $('#sq', this.el); q.focus({ preventScroll: true }); q.value += c; },
+});
+
 function rateHTML(r) {
   return `<div class="rate"><span>Your rating</span><div class="stars" role="group" aria-label="Your rating on Trakt">${Array.from({ length: 10 }, (_, k) => `<button class="${k < r ? 'on' : ''}" data-r="${k + 1}" aria-label="${k + 1} out of 10" aria-pressed="${k + 1 === r}"></button>`).join('')}</div><b>${r ? r + ' / 10' : 'Not rated'}</b></div>`;
 }
@@ -742,15 +824,19 @@ room('booth', {
   build() {
     this.el.innerHTML = `<div class="head"><div class="kicker"><i></i>Projection booth</div><h1>Booth</h1></div>
       <div class="rack">
-        <section class="panel"><h3>Reels · library folders</h3><div class="folders"></div>
+        <section class="panel reels"><h3>Reels · library folders</h3><div class="folders"></div>
           <div class="row"><button class="btn small" data-a="add">Add folder</button><button class="btn small play" data-a="scan">Scan library</button></div><div class="status scanst"></div></section>
-        <section class="panel"><h3>Lens · details</h3>
+        <section class="panel aip"><h3>Ask · plain-words search</h3>
+          <p class="note">With your own AI key (OpenAI or compatible), <b>/</b> finds titles from plain words. Only your library's titles are sent.</p>
+          <div class="field"><label for="aikey">AI API key</label><input id="aikey" type="password" spellcheck="false" autocomplete="off" placeholder="Paste your key"></div>
+          <div class="pair"><div class="field"><label for="aiurl">Address</label><input id="aiurl" spellcheck="false" autocomplete="off"></div><div class="field"><label for="aimodel">Model</label><input id="aimodel" spellcheck="false" autocomplete="off"></div></div></section>
+        <section class="panel lens"><h3>Lens · details</h3>
           <p class="note">Projector reads Kodi NFO files and the artwork already in your folders. For everything else it can ask TMDB with your own free API key. Critics' scores come from OMDb, with your own free key from omdbapi.com. Posters, backdrops and scores are saved locally, so they still show offline.</p>
           <div class="field"><label for="tmdb">TMDB API key or read access token</label><input id="tmdb" type="password" spellcheck="false" autocomplete="off" placeholder="Paste your key"></div>
           <div class="field"><label for="omdb">OMDb API key</label><input id="omdb" type="password" spellcheck="false" autocomplete="off" placeholder="Paste your key"></div>
           <div class="row"><button class="btn small play" data-a="fetch" data-after-input>Fetch details</button></div><div class="meter"><i></i></div><div class="status metast"></div></section>
-        <section class="panel"><h3>Trakt · sync</h3><div class="tk"></div><div class="status tkst"></div></section>
-        <section class="panel"><h3>Switches</h3>${SWITCHES.map(([k, n, d]) => `<button class="switch" role="switch" data-s="${k}"><span class="tog"></span><span><b>${n}</b><small>${d}</small></span></button>`).join('')}<div class="stats"></div></section>
+        <section class="panel trakt"><h3>Trakt · sync</h3><div class="tk"></div><div class="status tkst"></div></section>
+        <section class="panel switches"><h3>Switches</h3>${SWITCHES.map(([k, n, d]) => `<button class="switch" role="switch" data-s="${k}"><span class="tog"></span><span><b>${n}</b><small>${d}</small></span></button>`).join('')}<div class="stats"></div></section>
       </div>${hints([['Arrows', 'Move'], ['Enter', 'Choose'], ['Esc', 'Directory']])}`;
     this.el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -765,6 +851,9 @@ room('booth', {
     });
     $('#tmdb', this.el).addEventListener('change', e => this.save({ tmdbKey: e.target.value.trim() }));
     $('#omdb', this.el).addEventListener('change', e => this.save({ omdbKey: e.target.value.trim() }));
+    $('#aikey', this.el).addEventListener('change', e => this.save({ aiKey: e.target.value.trim() }));
+    $('#aiurl', this.el).addEventListener('change', e => this.save({ aiUrl: e.target.value.trim() || 'https://api.openai.com/v1' }));
+    $('#aimodel', this.el).addEventListener('change', e => this.save({ aiModel: e.target.value.trim() || 'gpt-4.1-mini' }));
     this.el.addEventListener('change', e => { const k = { tkid: 'traktId', tksec: 'traktSecret' }[e.target.id]; if (k) this.save({ [k]: e.target.value.trim() }); });
     on('trakt-auth', async p => {
       this.code = null;
@@ -786,6 +875,9 @@ room('booth', {
       : '<p class="note">No folders yet. Add the drives or folders that hold your films and series. Kodi-style folders work as they are.</p>';
     $('#tmdb', this.el).value = s.tmdbKey || '';
     $('#omdb', this.el).value = s.omdbKey || '';
+    $('#aikey', this.el).value = s.aiKey || '';
+    $('#aiurl', this.el).value = s.aiUrl || 'https://api.openai.com/v1';
+    $('#aimodel', this.el).value = s.aiModel || 'gpt-4.1-mini';
     $$('.switch', this.el).forEach(b => b.setAttribute('aria-checked', String(!!s[b.dataset.s])));
     const eps = shows().reduce((n, i) => n + i.episodes.length, 0);
     this.renderTrakt();

@@ -70,7 +70,7 @@ function demoState() {
   });
   // demo Trakt account, so the watchlist shelf and ratings can be seen in a browser
   const trakt = { user: 'demo', lastSync: 1700002000, watchlist: ['d3', 'd12', 'd27', 'd33', 'd36'], ratings: { d6: 9 }, pending: 0 };
-  return { settings: { roots: ['C:\\Films', 'D:\\Series'], tmdbKey: '', omdbKey: '', laserdisc: true, sound: true, motion: true, traktId: '', traktSecret: '', inAppPlayer: true }, items, artDir: '', trakt };
+  return { settings: { roots: ['C:\\Films', 'D:\\Series'], tmdbKey: '', omdbKey: '', aiKey: '', aiUrl: 'https://api.openai.com/v1', aiModel: 'gpt-4.1-mini', laserdisc: true, sound: true, motion: true, traktId: '', traktSecret: '', inAppPlayer: true }, items, artDir: '', trakt };
 }
 
 let demo = null;
@@ -90,6 +90,13 @@ const call = async (cmd, args = {}) => {
     case 'fetch_metadata': throw 'Metadata needs the desktop app.';
     case 'trakt_connect': throw 'Trakt needs the desktop app.';
     // hand matching against the demo titles themselves; posters need the desktop app
+    case 'ask_library': {
+      // the demo has no AI: a plain text match, like the app without a key
+      const ws = args.query.toLowerCase().split(/[^\p{L}\p{N}']+/u).filter(w => w.length > 1 && !['the', 'and', 'one', 'with', 'film', 'movie'].includes(w));
+      const score = i => { const t = i.title.toLowerCase(), rest = [i.plot, i.director, ...(i.cast || []), ...(i.genres || [])].join(' ').toLowerCase(); return ws.reduce((s, w) => s + (t.includes(w) ? 3 : String(i.year) === w ? 3 : w.length > 2 && rest.includes(w) ? 1 : 0), 0); };
+      const ids = demo.items.map(i => [score(i), i]).filter(x => x[0]).sort((a, b) => b[0] - a[0] || a[1].title.localeCompare(b[1].title)).slice(0, 12).map(x => x[1].id);
+      return { ids, ai: false, note: demo.settings.aiKey ? 'Plain-words search needs the desktop app. Showing plain text matches.' : '' };
+    }
     case 'tmdb_search': {
       if (!demo.settings.tmdbKey) throw 'Add a TMDB key in the Booth first.';
       const show = args.kind === 'show', words = args.query.toLowerCase().replace(/\b(18|19|20)\d\d\b/g, '').trim();
@@ -122,6 +129,7 @@ export const api = {
   reveal: path => call('reveal', { path }),
   fetchMeta: () => call('fetch_metadata'),
   tmdbSearch: (query, kind) => call('tmdb_search', { query, kind }),
+  askLibrary: query => call('ask_library', { query }),
   tmdbFix: (id, tmdbId) => call('tmdb_fix', { id, tmdbId }),
   openInApp: (id, episode) => call('open_in_app', { id, episode: episode || null }),
   progress: (id, episode, position, length) => call('set_progress', { id, episode: episode || null, position: Math.floor(position), length: Math.floor(length) }),
