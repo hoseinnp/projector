@@ -226,8 +226,10 @@ In the packed app on a throwaway `PROJECTOR_DATA`, against real services (14 che
 - **Needs other hardware or setup:** a real large library (hundreds of titles, dozens of seasons), multiple
   monitors, resizing the window by hand, flicker when switching apps, a PC that never had the app or Rust,
   Windows 10 without WebView2, the WebView2 fallback inside the built app.
-- **Edge cases:** episodes TMDB numbers differently from the files (absolute numbering, split episodes), the
-  on-screen keyboard with a real controller and in the packed app (simulated controller in a browser only), a series lookup for OMDb in the app (unit test only).
+- **Edge cases:** the on-screen keyboard with a real controller and in the packed app (simulated controller in a
+  browser only), a series lookup for OMDb in the app (unit test only). Multi-episode files (`S01E01E02`,
+  `S01E01-E02`, `S01E01-02`) and absolute-numbered episodes in `tvshow.nfo` folders are now parsed and covered in
+  `gaps()` (tested by `cargo test`).
 
 ## Roles
 

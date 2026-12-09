@@ -205,7 +205,7 @@ export function nextUp(it) {
   eps.forEach((e, i) => { if (e.state === 'watched') last = i; });
   return eps.slice(last + 1).find(e => e.state !== 'watched') || eps.find(e => e.state !== 'watched') || eps[0];
 }
-export const epCode = e => `S${String(e.season).padStart(2, '0')}E${String(e.episode).padStart(2, '0')}`;
+export const epCode = e => `S${String(e.season).padStart(2, '0')}E${String(e.episode).padStart(2, '0')}${e.episodeEnd > e.episode ? '-' + String(e.episodeEnd).padStart(2, '0') : ''}`;
 export const runtime = m => !m ? '' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}`.trim();
 
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

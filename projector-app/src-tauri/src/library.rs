@@ -14,6 +14,8 @@ pub struct Episode {
     pub id: String,
     pub season: u32,
     pub episode: u32,
+    /// for multi-episode files (S01E01E02, S01E01-E02), the last episode covered; 0 for single episodes
+    pub episode_end: u32,
     pub title: String,
     pub path: String,
     pub size: u64,
@@ -42,7 +44,11 @@ pub struct Absent {
 
 /// Every TMDB episode of the fetched seasons that has no file, in order.
 pub fn gaps(guide: &[Absent], eps: &[Episode]) -> Vec<Absent> {
-    let mut v: Vec<Absent> = guide.iter().filter(|g| !eps.iter().any(|e| e.season == g.season && e.episode == g.episode)).cloned().collect();
+    let mut v: Vec<Absent> = guide
+        .iter()
+        .filter(|g| !eps.iter().any(|e| e.season == g.season && g.episode >= e.episode && g.episode <= e.episode.max(e.episode_end)))
+        .cloned()
+        .collect();
     v.sort_by_key(|a| (a.season, a.episode));
     v.dedup_by_key(|a| (a.season, a.episode));
     v
@@ -143,6 +149,8 @@ fn re(cell: &'static OnceLock<Regex>, pat: &str) -> &'static Regex {
     cell.get_or_init(|| Regex::new(pat).expect("valid regex"))
 }
 static EP: OnceLock<Regex> = OnceLock::new();
+static EP_END: OnceLock<Regex> = OnceLock::new();
+static ABS_EP: OnceLock<Regex> = OnceLock::new();
 static YEAR: OnceLock<Regex> = OnceLock::new();
 static JUNK: OnceLock<Regex> = OnceLock::new();
 static SEASON_DIR: OnceLock<Regex> = OnceLock::new();
@@ -152,6 +160,12 @@ static IMDB: OnceLock<Regex> = OnceLock::new();
 
 fn ep_re() -> &'static Regex {
     re(&EP, r"(?i)(?:^|[\. _\-\[(])s(\d{1,2})[\. _\-]?e(\d{1,3})|(?:^|[\. _\-\[(])(\d{1,2})x(\d{2,3})(?:[\. _\-\])]|$)")
+}
+fn ep_end_re() -> &'static Regex {
+    re(&EP_END, r"(?i)^(?:[\. _\-]?e|[\. _\-]?x|-)(\d{1,3})(?:[\. _\-\])]|$)")
+}
+fn abs_ep_re() -> &'static Regex {
+    re(&ABS_EP, r"(?i)(?:^|[\s\._\-])(?:ep\.?\s*|episode\s+|-\s*)(\d{2,4})(?:[\s\.\-_\[\(]|$)")
 }
 fn year_re() -> &'static Regex {
     re(&YEAR, r"^(.*)[\s\._\-\(\[]+((?:19|20)\d{2})(?:[\)\]\s\._\-]|$)")
@@ -351,14 +365,36 @@ pub fn scan(roots: &[String], old: &[Item]) -> Vec<Item> {
         let fname = v.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
         let stem = v.path.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
         let dir = v.path.parent().unwrap_or(Path::new("")).to_path_buf();
-        if let Some(c) = ep_re().captures(&fname) {
+        let dname = dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let show_dir_cand = if season_dir_re().is_match(&dname) { dir.parent().unwrap_or(&dir).to_path_buf() } else { dir.clone() };
+        let parsed_ep = if let Some(c) = ep_re().captures(&stem) {
             let (s, e) = match (c.get(1), c.get(2)) {
                 (Some(s), Some(e)) => (s.as_str().parse().unwrap_or(0), e.as_str().parse().unwrap_or(0)),
                 _ => (c_str(&c, 3).parse().unwrap_or(0), c_str(&c, 4).parse().unwrap_or(0)),
             };
-            let dname = dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-            let mut show_dir = if season_dir_re().is_match(&dname) { dir.parent().unwrap_or(&dir).to_path_buf() } else { dir.clone() };
-            let before = &stem[..c.get(0).map(|m| m.start()).unwrap_or(0)];
+            let m = c.get(0).unwrap();
+            let mut after = &stem[m.end()..];
+            let mut e_end = 0;
+            if let Some(ec) = ep_end_re().captures(after) {
+                let n: u32 = ec.get(1).and_then(|x| x.as_str().parse().ok()).unwrap_or(0);
+                if n > e && n <= e + 10 {
+                    e_end = n;
+                    after = &after[ec.get(0).unwrap().end()..];
+                }
+            }
+            Some((s, e, e_end, &stem[..m.start()], after))
+        } else if show_dir_cand.join("tvshow.nfo").is_file() {
+            // absolute-numbered episodes (e.g. "Show - 012.mkv") when the folder is explicitly a series
+            abs_ep_re().captures(&stem).and_then(|c| {
+                let e: u32 = c.get(1)?.as_str().parse().ok()?;
+                let m = c.get(0)?;
+                Some((1, e, 0, &stem[..m.start()], &stem[m.end()..]))
+            })
+        } else {
+            None
+        };
+        if let Some((s, e, episode_end, before, after)) = parsed_ep {
+            let mut show_dir = show_dir_cand;
             let loose = root_set.iter().any(|r| r == &show_dir);
             let key = if loose {
                 format!("{}|{}", show_dir.to_string_lossy(), clean(before).to_lowercase())
@@ -381,7 +417,6 @@ pub fn scan(roots: &[String], old: &[Item]) -> Vec<Item> {
                 }
                 it
             });
-            let after = &stem[c.get(0).map(|m| m.end()).unwrap_or(stem.len())..];
             show.size += v.size;
             if show.resolution.is_empty() {
                 show.resolution = resolution(&fname);
@@ -392,6 +427,7 @@ pub fn scan(roots: &[String], old: &[Item]) -> Vec<Item> {
                 id: id_of(&v.path.to_string_lossy()),
                 season: s,
                 episode: e,
+                episode_end,
                 title: clean(after.trim_start_matches(|c: char| c == '.' || c == '-' || c == '_' || c == ' ')),
                 path: v.path.to_string_lossy().into_owned(),
                 size: v.size,
@@ -725,5 +761,38 @@ mod tests {
     fn old_library_without_scores_loads() {
         let v: Vec<Item> = serde_json::from_str(r#"[{"id":"m1","kind":"movie","title":"Heat","year":1995,"rating":7.9,"imdbId":"tt0113277","tmdbTried":true}]"#).unwrap();
         assert_eq!((v[0].title.as_str(), v[0].imdb_rating.as_str(), v[0].omdb_tried), ("Heat", "", false));
+    }
+
+    #[test]
+    fn multi_episode_and_absolute_numbering() {
+        let tmp = std::env::temp_dir().join(format!("projector-test-epnum-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let mk = |rel: &str| {
+            let p = tmp.join(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(&p, vec![0u8; 2048]).unwrap();
+        };
+        mk("Series/Lost/Season 1/Lost.S01E01E02.Pilot.mkv");
+        mk("Series/Lost/Season 1/Lost.S01E03-E04.mkv");
+        mk("Series/Lost/Season 1/Lost.S01E05-06.mkv");
+        mk("Series/Cowboy Bebop/tvshow.nfo");
+        mk("Series/Cowboy Bebop/Cowboy Bebop - 012.mkv");
+        mk("Series/Cowboy Bebop/Cowboy Bebop - 013.mkv");
+        let items = scan(&[tmp.to_string_lossy().into_owned()], &[]);
+        let lost = items.iter().find(|i| i.title == "Lost").unwrap();
+        assert_eq!(
+            lost.episodes.iter().map(|e| (e.season, e.episode, e.episode_end)).collect::<Vec<_>>(),
+            vec![(1, 1, 2), (1, 3, 4), (1, 5, 6)]
+        );
+        assert_eq!(lost.episodes[0].title, "Pilot");
+        let guide: Vec<Absent> = (1..=7).map(|e| Absent { season: 1, episode: e, ..Default::default() }).collect();
+        let missing: Vec<u32> = gaps(&guide, &lost.episodes).into_iter().map(|a| a.episode).collect();
+        assert_eq!(missing, vec![7], "episodes covered by multi-episode files are not marked missing");
+        let bebop = items.iter().find(|i| i.title == "Cowboy Bebop").unwrap();
+        assert_eq!(
+            bebop.episodes.iter().map(|e| (e.season, e.episode)).collect::<Vec<_>>(),
+            vec![(1, 12), (1, 13)]
+        );
+        let _ = fs::remove_dir_all(&tmp);
     }
 }
