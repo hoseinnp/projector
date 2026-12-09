@@ -237,12 +237,25 @@ In the packed app on a throwaway `PROJECTOR_DATA`, against real services (14 che
 
 ## Next
 
-None of these is started.
+Phase 1 (cinema shell, library, metadata, discovery, basic playback) is complete. Phase 2 focuses on playback
+quality, resource usage and scale. None of these is started.
 
-1. **Final era art.** idinkhosravian reviews the default packaging and replaces the drawings in
-   `projector-app/ui/era/` if he wants a different look.
+1. **Playback baseline and profiling.** Measure idle vs playing RAM, GPU, CPU and dropped frames before changing
+   the pipeline.
+2. **mpv picture and sync defaults.** Lock intentional defaults (`vo=gpu-next`, `gpu-api=d3d11`, `hwdec`, display
+   sync) and document why.
+3. **Fullscreen and HDR path.** Decide and implement true fullscreen HDR metadata passthrough vs the transparent
+   overlay window model.
+4. **Idle resource diet.** Pause grain animation, light field and unused UI work during playback so WebView stays
+   cheap.
+5. **Art cache and library memory budget.** Cap and prune cached artwork; keep hot JS state lean for large
+   libraries.
+6. **Audio passthrough and WASAPI exclusive mode.** Booth switches for bitstreamed TrueHD/DTS-HD, with shared
+   mode as the default.
+7. **Multi-monitor and large-library pass.** Test and harden window move/resize during playback and 10k+ title
+   libraries.
 
-Later: nothing left from the original plan. Waiting on idinkhosravian: the final era-cover art pass (item 1).
+Later: real NSIS installer / updater / signing; final era-cover art pass in `projector-app/ui/era/`.
 
 ## How we work
 
