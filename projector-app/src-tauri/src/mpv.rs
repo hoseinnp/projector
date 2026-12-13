@@ -199,6 +199,10 @@ fn page_transparent(app: &AppHandle, on: bool) {
 /// owns the video layer.
 pub fn open(app: &AppHandle, path: &str, start: f64, volume: f64, muted: bool) -> Result<(), String> {
     let l = lib().ok_or("mpv isn't installed next to Projector.")?;
+    let (passthrough, exclusive) = app.try_state::<crate::AppState>().map(|s| {
+        let d = s.0.lock().unwrap();
+        (d.settings.audio_passthrough, d.settings.audio_exclusive)
+    }).unwrap_or((false, false));
     let st = app.state::<Player>();
     let mut cur = st.0.lock().unwrap();
     if let Some(s) = cur.as_ref() {
@@ -232,7 +236,13 @@ pub fn open(app: &AppHandle, path: &str, start: f64, volume: f64, muted: bool) -
         ("input-vo-keyboard", "no".into()),
         ("input-cursor", "no".into()),
         ("cursor-autohide", "no".into()),
-        ("hwdec", "auto-safe".into()),
+        ("vo", "gpu-next".into()),
+        ("gpu-api", "d3d11".into()),
+        ("hwdec", "d3d11va".into()),
+        ("video-sync", "display-resample".into()),
+        ("interpolation", "no".into()),
+        ("dither-depth", "auto".into()),
+        ("target-colorspace-hint", "yes".into()),
         ("sub-auto", "fuzzy".into()),
         // plain-text subtitles in the app's own type; styled (ASS) ones keep their look
         ("sub-font", "Segoe UI Variable Display Semibold".into()),
@@ -250,6 +260,14 @@ pub fn open(app: &AppHandle, path: &str, start: f64, volume: f64, muted: bool) -
     ];
     for (k, v) in opts {
         let (k, v) = (cs(k), cs(&v));
+        unsafe { (l.set_option)(h.0, k.as_ptr(), v.as_ptr()) };
+    }
+    if passthrough {
+        let (k, v) = (cs("audio-spdif"), cs("ac3,eac3,dts,dts-hd,truehd"));
+        unsafe { (l.set_option)(h.0, k.as_ptr(), v.as_ptr()) };
+    }
+    if exclusive {
+        let (k, v) = (cs("audio-exclusive"), cs("yes"));
         unsafe { (l.set_option)(h.0, k.as_ptr(), v.as_ptr()) };
     }
     if unsafe { (l.initialize)(h.0) } < 0 {

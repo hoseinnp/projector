@@ -24,7 +24,7 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 90; pointer-ev
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   animation: grain .9s steps(6) infinite; }
 @keyframes grain { 0% { transform: translate(0, 0) } 20% { transform: translate(-3%, 2%) } 40% { transform: translate(2%, -3%) } 60% { transform: translate(-2%, -1%) } 80% { transform: translate(3%, 3%) } 100% { transform: translate(0, 0) } }
-body.calm::after { animation: none; }
+body.calm::after, body.away::after { animation: none; }
 
 /* lettering per genre family */
 .t-serif { font-family: var(--serif); font-weight: 500; letter-spacing: -.012em; }
@@ -184,6 +184,8 @@ body.web #bar .wb { display: none; }
 /* Fanart.tv clear art: stands in front of the foot of the poster, one composition with the one-sheet */
 .detail .clear { position: absolute; right: 6rem; bottom: 6.6rem; width: 25rem; height: 12rem; object-fit: contain; object-position: 50% 100%; pointer-events: none;
   filter: drop-shadow(0 1.2rem 1.4rem rgba(0, 0, 0, .8)) saturate(.85) brightness(.92); }
+/* series: the episode list keeps the right column; clear art sits as a quiet mark under the plot */
+.detail.isshow .clear { left: 6rem; right: auto; bottom: 5.2rem; width: 16rem; height: 6.4rem; object-position: 0 100%; opacity: .92; }
 .eps { position: absolute; right: 5rem; top: 6rem; width: 40rem; bottom: 5rem; display: flex; flex-direction: column; }
 .eps .seasons { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .eps .list { flex: 1; overflow: hidden auto; scrollbar-width: none; padding: .3rem; mask: linear-gradient(180deg, transparent, #000 1.2rem, #000 calc(100% - 2.4rem), transparent); }

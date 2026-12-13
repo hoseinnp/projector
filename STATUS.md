@@ -16,9 +16,9 @@ finished or a new one comes up.
   Gate mark, light field, and a vertical program board of the seven stops. Choosing one lens-cuts into that room
   and clears the back stack so root rooms stay peers.
 - **Package.** `projector-app/pack.ps1` builds the release and puts `Projector.exe` and `libmpv-2.dll` together in
-  `projector-app/dist/Projector/` (`-Zip` adds `dist/Projector.zip`). The DLL comes from `vendor/` and stays out of
-  git; without it the script stops before building and points to the README. Not an installer with setup wizard,
-  updater or signing.
+  `projector-app/dist/Projector/` (`-Zip` adds `dist/Projector.zip`). `-Install` (or `install.ps1`) copies that
+  folder to `%LOCALAPPDATA%\Programs\Projector` and a Start Menu shortcut; `-Uninstall` removes them. The DLL
+  comes from `vendor/` and stays out of git. Not a signed NSIS wizard or updater.
 - **Era covers.** The load sequence's box reads as the real packaging of its era, printed with the title's own
   poster: a 35 mm film can with a paper label, a worn card VHS sleeve, a 12-inch LaserDisc jacket with ring wear,
   a black DVD keep case with its clear sleeve, the blue Blu-ray case and the black 4K UHD case, each with its era
@@ -33,8 +33,9 @@ finished or a new one comes up.
   and the browse rooms' hero show the logo in place of the typeset title (alt text keeps the title; if the image
   fails to load the typeset title comes back); cards stay poster-first. A film's clear art stands in front of the
   foot of its poster on the detail screen, a quiet second mark (decorative, never focused; if it fails to load it
-  is dropped). Series keep the episode list on that side and don't show it; browse cards, the hero and the load
-  sequence never do.
+  is dropped). Series keep the episode list on the right and show clear art as a small mark under the plot on
+  the left; browse cards, the hero and the load sequence never do. Fetch details prunes leftover files in the
+  art folder that no title still points at.
   **Find cover** on the detail screen (needs a TMDB key, not Fanart.tv) opens a room in the Fix match style: the
   title's own TMDB posters (English and textless, by votes), then the main poster of each search result for the
   query, as a grid with a big preview. Picking one saves it locally and marks it hand-picked: it wins over the
@@ -88,6 +89,11 @@ finished or a new one comes up.
 - **Playback.**
   - Embedded mpv: `libmpv-2.dll` is loaded at run time. The video draws in its own window, kept right behind the
     app window, which turns transparent while playing (a child window under WebView2 can't show through).
+    Picture path: `vo=gpu-next`, `gpu-api=d3d11`, `hwdec=d3d11va`, `video-sync=display-resample`,
+    `target-colorspace-hint=yes` (HDR metadata when Windows HDR is on and the window is fullscreen; the
+    overlay model cannot do exclusive-mode passthrough without breaking some GPUs).
+  - Booth switches **Bitstream audio** (SPDIF/HDMI TrueHD/DTS-HD) and **Exclusive audio** (WASAPI exclusive).
+    Both default off; they apply the next time you press Play.
   - If the DLL is missing, it falls back to WebView2 video, which has no AC3/E-AC3 sound.
   - Or the user's own player, followed by a "Finished it?" prompt.
   - Resume, 90% counts as watched, next-episode card, sidecar and embedded subtitles.
@@ -228,8 +234,9 @@ In the packed app on a throwaway `PROJECTOR_DATA`, against real services (14 che
   Windows 10 without WebView2, the WebView2 fallback inside the built app.
 - **Edge cases:** the on-screen keyboard with a real controller and in the packed app (simulated controller in a
   browser only), a series lookup for OMDb in the app (unit test only). Multi-episode files (`S01E01E02`,
-  `S01E01-E02`, `S01E01-02`) and absolute-numbered episodes in `tvshow.nfo` folders are now parsed and covered in
-  `gaps()` (tested by `cargo test`).
+  `S01E01-E02`, `S01E01-02`) and absolute-numbered episodes in `tvshow.nfo` folders are parsed and covered in
+  `gaps()` (tested by `cargo test`). Bitstream/exclusive audio and `gpu-next` on a real HDR display are not
+  live-checked; `cargo test` covers art-cache prune and old settings without the new audio fields.
 
 ## Roles
 
@@ -239,25 +246,15 @@ In the packed app on a throwaway `PROJECTOR_DATA`, against real services (14 che
 
 ## Next
 
-Phase 1 (cinema shell, library, metadata, discovery, basic playback) is complete. Phase 2 focuses on playback
-quality, resource usage and scale. None of these is started.
+Phase 2 is underway. Remaining:
 
-1. **Playback baseline and profiling.** Measure idle vs playing RAM, GPU, CPU and dropped frames before changing
-   the pipeline.
-2. **mpv picture and sync defaults.** Lock intentional defaults (`vo=gpu-next`, `gpu-api=d3d11`, `hwdec`, display
-   sync) and document why.
-3. **Fullscreen and HDR path.** Decide and implement true fullscreen HDR metadata passthrough vs the transparent
-   overlay window model.
-4. **Idle resource diet.** Pause grain animation, light field and unused UI work during playback so WebView stays
-   cheap.
-5. **Art cache and library memory budget.** Cap and prune cached artwork; keep hot JS state lean for large
-   libraries.
-6. **Audio passthrough and WASAPI exclusive mode.** Booth switches for bitstreamed TrueHD/DTS-HD, with shared
-   mode as the default.
-7. **Multi-monitor and large-library pass.** Test and harden window move/resize during playback and 10k+ title
-   libraries.
+1. **Playback baseline on a real 4K/HDR display.** Measure idle vs playing RAM, GPU, dropped frames (`diag.txt`
+   now records `current-vo`, `hwdec-current`, `dropped-frames`, `video-sync`).
+2. **True exclusive fullscreen HDR** if overlay compositing still tone-maps on the user's display.
+3. **Hot JS state for 10k+ titles** (lazy episode lists) if a large library stutters in browse rooms.
+4. **Multi-monitor** move/resize during playback, checked on real hardware.
 
-Later: real NSIS installer / updater / signing; final era-cover art pass in `projector-app/ui/era/`.
+Later: signed NSIS wizard / updater; final era-cover art pass in `projector-app/ui/era/`.
 
 ## How we work
 

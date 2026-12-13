@@ -227,6 +227,7 @@ function pollPad(t) {
   requestAnimationFrame(pollPad);
 }
 addEventListener('gamepadconnected', () => { if (!padLoop) { padLoop = true; requestAnimationFrame(pollPad); } toast('Controller connected.'); });
+document.addEventListener('visibilitychange', () => document.body.classList.toggle('away', document.hidden));
 
 // ---------- shared pieces ----------
 const hints = list => `<div class="hints">${list.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('')}</div>`;
@@ -577,7 +578,7 @@ room('detail', {
         ${show ? '' : `<button class="btn" data-a="watch">${it.state === 'watched' ? 'Mark unwatched' : 'Mark watched'}</button>`}
         <button class="btn" data-a="folder">Show in folder</button><button class="btn" data-a="fix">Fix match</button><button class="btn" data-a="cover">Find cover</button></div>${L.trakt.user ? rateHTML(L.trakt.ratings[it.id] || 0) : ''}</div>
       ${show ? this.seasonHTML(it, seasons, n)
-        : `<div class="poster">${posterHTML(it, false)}</div>${it.clearart ? `<img class="clear" src="${esc(art(it.clearart))}" alt="" decoding="async" onerror="this.remove()">` : ''}`}`;
+        : `<div class="poster">${posterHTML(it, false)}</div>`}${it.clearart ? `<img class="clear${show ? ' show' : ''}" src="${esc(art(it.clearart))}" alt="" decoding="async" onerror="this.remove()">` : ''}`;
     const body = $('.body', this.el);
     reveal($('.col', body), '1rem');
     if (motion()) $('.clear', body)?.animate([{ opacity: 0, transform: 'translateY(.8rem)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 220, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
@@ -928,6 +929,8 @@ const SWITCHES = [
   ['motion', 'Motion', 'Cinematic cuts and the load sequence. Off means quick fades and straight to play.'],
   ['inAppPlayer', 'Built-in player', 'Plays your films inside Projector and remembers where you stopped. Off opens everything in your own player.'],
   ['spoilerBlur', 'Spoiler blur', 'Unwatched episodes keep their stills soft and their titles back.'],
+  ['audioPassthrough', 'Bitstream audio', 'Sends Dolby and DTS as-is to an AVR. Off (the default) mixes in Windows so desktop sound still works.'],
+  ['audioExclusive', 'Exclusive audio', 'WASAPI exclusive: lower latency, the device is taken while a film plays. Applies the next time you press Play.'],
 ];
 room('booth', {
   name: 'Booth',
@@ -1323,7 +1326,7 @@ room('player', {
     const v = this.v, m = {};
     if (v === this.mpv) {
       if (v.textTracks[0] && v.textTracks[0].mode !== 'showing') { v.textTracks[0].mode = 'showing'; await new Promise(r => setTimeout(r, 600)); }
-      for (const k of ['audio-codec-name', 'audio-params/channel-count', 'video-codec', 'video-params/w', 'hwdec-current', 'sub-text', 'current-ao']) m[k] = await api.mpvGet(k).catch(() => null);
+      for (const k of ['audio-codec-name', 'audio-params/channel-count', 'video-codec', 'video-params/w', 'hwdec-current', 'current-vo', 'video-sync', 'dropped-frames', 'estimated-display-fps', 'container-fps', 'sub-text', 'current-ao', 'audio-exclusive', 'audio-spdif']) m[k] = await api.mpvGet(k).catch(() => null);
     }
     this.report2(what, m);
   },

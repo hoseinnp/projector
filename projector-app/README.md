@@ -93,11 +93,13 @@ mpv is GPL-licensed, which matters if you share the package.
 
 ```
 cd projector-app
-powershell -ExecutionPolicy Bypass -File pack.ps1        # build release, then dist\Projector\ with the exe and DLL
-powershell -ExecutionPolicy Bypass -File pack.ps1 -Zip   # the same, plus dist\Projector.zip for another PC
+powershell -ExecutionPolicy Bypass -File pack.ps1            # build release, then dist\Projector\ with the exe and DLL
+powershell -ExecutionPolicy Bypass -File pack.ps1 -Zip       # the same, plus dist\Projector.zip for another PC
+powershell -ExecutionPolicy Bypass -File pack.ps1 -Install   # then a per-user copy under %LOCALAPPDATA%\Programs\Projector and a Start Menu shortcut
+powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
 ```
 
-`dist/Projector/` runs as it is: unzip or copy the folder anywhere and start `Projector.exe`. The script stops
+`dist/Projector/` runs as it is: unzip or copy the folder anywhere and start `Projector.exe`. `-Install` is a copy plus shortcut, not a signed NSIS wizard. The pack script stops
 before building, with a pointer to **Get libmpv**, if `vendor/libmpv-2.dll` is missing. Without the DLL next to the
 exe, films play in the WebView2 fallback (no Dolby/DTS sound, no subtitles inside MKV files).
 
