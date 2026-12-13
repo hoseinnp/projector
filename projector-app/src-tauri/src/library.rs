@@ -578,6 +578,37 @@ pub fn scan(roots: &[String], old: &[Item]) -> Vec<Item> {
     out
 }
 
+/// Deletes leftover files in the art cache that no title still points at (old posters after a
+/// fix-match, stills for episodes that left the library). Referenced files are kept.
+pub fn prune_art(art: &Path, items: &[Item]) -> usize {
+    let mut keep = std::collections::HashSet::new();
+    let take = |keep: &mut std::collections::HashSet<std::ffi::OsString>, p: &str| {
+        if let Some(n) = Path::new(p).file_name() {
+            keep.insert(n.to_os_string());
+        }
+    };
+    for it in items {
+        take(&mut keep, &it.poster);
+        take(&mut keep, &it.fanart);
+        take(&mut keep, &it.logo);
+        take(&mut keep, &it.clearart);
+        for e in &it.episodes {
+            take(&mut keep, &e.still);
+        }
+    }
+    let Ok(rd) = fs::read_dir(art) else { return 0 };
+    let mut n = 0;
+    for e in rd.flatten() {
+        if keep.contains(e.file_name().as_os_str()) {
+            continue;
+        }
+        if fs::remove_file(e.path()).is_ok() {
+            n += 1;
+        }
+    }
+    n
+}
+
 #[derive(Serialize)]
 pub struct Sub {
     pub label: String,
@@ -753,6 +784,7 @@ mod tests {
         assert_eq!((v[0].episodes[0].still.as_str(), v[0].absent.len(), v[0].guide_at), ("", 0, 0));
         let s: crate::Settings = serde_json::from_str(r#"{"roots":[],"sound":false}"#).unwrap();
         assert!(s.spoiler_blur, "spoiler blur is on unless switched off");
+        assert!(!s.audio_passthrough && !s.audio_exclusive, "bitstream and exclusive audio stay off unless switched on");
         assert_eq!(s.fanart_key, "");
         assert!(!v[0].hand_poster && v[0].logo.is_empty() && v[0].tvdb_id.is_empty());
     }
@@ -793,6 +825,20 @@ mod tests {
             bebop.episodes.iter().map(|e| (e.season, e.episode)).collect::<Vec<_>>(),
             vec![(1, 12), (1, 13)]
         );
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn prune_art_drops_orphans() {
+        let tmp = std::env::temp_dir().join(format!("projector-test-art-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        fs::write(tmp.join("keep.jpg"), b"ok").unwrap();
+        fs::write(tmp.join("gone.jpg"), b"x").unwrap();
+        let items = vec![Item { poster: tmp.join("keep.jpg").to_string_lossy().into_owned(), ..Default::default() }];
+        assert_eq!(prune_art(&tmp, &items), 1);
+        assert!(tmp.join("keep.jpg").is_file());
+        assert!(!tmp.join("gone.jpg").is_file());
         let _ = fs::remove_dir_all(&tmp);
     }
 }

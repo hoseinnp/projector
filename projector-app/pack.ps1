@@ -1,7 +1,8 @@
 # Builds Projector and puts it in dist\Projector\ with libmpv-2.dll beside it, ready to run or copy.
-#   .\pack.ps1        build and pack
-#   .\pack.ps1 -Zip   also write dist\Projector.zip
-param([switch]$Zip)
+#   .\pack.ps1            build and pack
+#   .\pack.ps1 -Zip       also write dist\Projector.zip
+#   .\pack.ps1 -Install   then copy to %LOCALAPPDATA%\Programs\Projector and a Start Menu shortcut
+param([switch]$Zip, [switch]$Install)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $dll = Join-Path $root 'vendor\libmpv-2.dll'
@@ -34,4 +35,9 @@ if ($Zip) {
   if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
   Compress-Archive -Path $out -DestinationPath $zipPath
   Write-Host "Zipped: $zipPath"
+}
+
+if ($Install) {
+  & (Join-Path $root 'install.ps1')
+  if ($LASTEXITCODE) { exit $LASTEXITCODE }
 }

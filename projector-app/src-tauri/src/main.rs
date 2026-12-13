@@ -36,10 +36,14 @@ pub struct Settings {
     pub in_app_player: bool,
     /// blur stills and hide titles and synopses of episodes not watched yet
     pub spoiler_blur: bool,
+    /// bitstream Dolby/DTS to the receiver; shared WASAPI stays the default
+    pub audio_passthrough: bool,
+    /// WASAPI exclusive mode (lower latency, takes the device)
+    pub audio_exclusive: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
-        Settings { roots: vec![], tmdb_key: String::new(), omdb_key: String::new(), fanart_key: String::new(), ai_key: String::new(), ai_url: AI_URL.into(), ai_model: AI_MODEL.into(), laserdisc: true, sound: true, motion: true, trakt_id: String::new(), trakt_secret: String::new(), in_app_player: true, spoiler_blur: true }
+        Settings { roots: vec![], tmdb_key: String::new(), omdb_key: String::new(), fanart_key: String::new(), ai_key: String::new(), ai_url: AI_URL.into(), ai_model: AI_MODEL.into(), laserdisc: true, sound: true, motion: true, trakt_id: String::new(), trakt_secret: String::new(), in_app_player: true, spoiler_blur: true, audio_passthrough: false, audio_exclusive: false }
     }
 }
 
@@ -314,7 +318,12 @@ async fn fetch_metadata(app: AppHandle) -> Result<(), String> {
         first = tmdb::enrich(app.clone()).await;
     }
     let o = omdb::rate(app.clone(), None).await;
-    let f = fanart::fetch(app, None).await;
+    let f = fanart::fetch(app.clone(), None).await;
+    {
+        let st = app.state::<AppState>();
+        let d = st.0.lock().unwrap();
+        library::prune_art(&d.dir.join("art"), &d.items);
+    }
     first.and(o).and(f)
 }
 
