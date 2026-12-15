@@ -5,7 +5,8 @@
   --line: rgba(243, 239, 230, .14); --amber: #ffb547; --tint: #ffb547; --room: #1a0f08;
   --disp: Bahnschrift, 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
   --body: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
-  --serif: 'Sitka Banner', 'Sitka Display', 'Sitka Heading', Georgia, serif;
+  --serif: Fraunces, 'Sitka Banner', 'Sitka Display', Georgia, serif;
+  --read: Newsreader, 'Sitka Text', Georgia, serif;
   --mono: 'Cascadia Mono', 'Cascadia Code', Consolas, monospace;
   --out: cubic-bezier(.16, 1, .3, 1); --io: cubic-bezier(.65, 0, .35, 1); --spring: cubic-bezier(.34, 1.56, .64, 1);
   color-scheme: dark;
@@ -19,16 +20,21 @@ img { display: block; }
 :focus { outline: none; }
 body.mouse-idle, body.mouse-idle * { cursor: none !important; }
 
-/* film grain over everything */
-body::after { content: ''; position: fixed; inset: -50%; z-index: 90; pointer-events: none; opacity: .055; mix-blend-mode: overlay;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+@font-face { font-family: Fraunces; src: url(../print/fonts/Fraunces.ttf) format('truetype'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: Fraunces; src: url(../print/fonts/Fraunces-Italic.ttf) format('truetype'); font-weight: 100 900; font-style: italic; font-display: swap; }
+@font-face { font-family: Newsreader; src: url(../print/fonts/Newsreader.ttf) format('truetype'); font-weight: 200 800; font-style: normal; font-display: swap; }
+@font-face { font-family: Newsreader; src: url(../print/fonts/Newsreader-Italic.ttf) format('truetype'); font-weight: 200 800; font-style: italic; font-display: swap; }
+
+/* film grain over everything: a seamless mid-grey plate, so the shift never shows a seam */
+body::after { content: ''; position: fixed; inset: -20%; z-index: 90; pointer-events: none; opacity: .14; mix-blend-mode: overlay;
+  background: url(../print/film-grain-mid.webp) 0 0 / 22rem 22rem;
   animation: grain .9s steps(6) infinite; }
 @keyframes grain { 0% { transform: translate(0, 0) } 20% { transform: translate(-3%, 2%) } 40% { transform: translate(2%, -3%) } 60% { transform: translate(-2%, -1%) } 80% { transform: translate(3%, 3%) } 100% { transform: translate(0, 0) } }
 body.calm::after, body.away::after { animation: none; }
 
 /* lettering per genre family */
-.t-serif { font-family: var(--serif); font-weight: 500; letter-spacing: -.012em; }
-.t-serif-i { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -.01em; }
+.t-serif { font-family: var(--serif); font-weight: 560; letter-spacing: -.018em; font-variation-settings: 'opsz' 72, 'SOFT' 30, 'WONK' 1, 'wght' 560; }
+.t-serif-i { font-family: var(--serif); font-style: italic; font-weight: 480; letter-spacing: -.014em; font-variation-settings: 'opsz' 72, 'SOFT' 40, 'WONK' 1, 'wght' 480; }
 .t-cond { font-family: var(--disp); font-stretch: 75%; font-variation-settings: 'wdth' 75, 'wght' 700; font-weight: 700; text-transform: uppercase; letter-spacing: .005em; }
 .t-wide { font-family: var(--disp); font-weight: 300; font-variation-settings: 'wght' 300; text-transform: uppercase; letter-spacing: .16em; }
 .t-round { font-family: 'Segoe UI Variable Display', var(--disp); font-weight: 800; letter-spacing: -.025em; }
@@ -50,7 +56,11 @@ body.web #bar .wb { display: none; }
 /* ---------- rooms ---------- */
 #stage { position: fixed; inset: 0; }
 /* the cut between rooms: above the stage, below the load sequence, title bar, prompts and grain */
-#lens { position: fixed; inset: 0; z-index: 50; display: none; pointer-events: none; background: #000; opacity: 0; }
+#lens { position: fixed; inset: 0; z-index: 50; display: none; pointer-events: none; opacity: 0;
+  background:
+    radial-gradient(42% 55% at 12% 88%, rgba(255, 150, 50, .55), transparent 62%),
+    radial-gradient(28% 36% at 86% 12%, rgba(255, 70, 30, .28), transparent 58%),
+    #000; }
 .room { position: absolute; inset: 0; display: none; overflow: hidden; background: var(--room); }
 .room.on { display: block; }
 .bg, .bg > * { position: absolute; inset: 0; }
@@ -73,7 +83,7 @@ body.web #bar .wb { display: none; }
 .info h1.long { font-size: 3.1rem; }
 .info .meta { margin-top: 1.1rem; display: flex; gap: 1.2rem; font: 400 .95rem/1 var(--disp); letter-spacing: .06em; color: var(--dim); }
 .info .meta b { color: var(--paper); font-weight: 500; }
-.info .plot { margin-top: 1rem; max-width: 40rem; color: var(--dim); font-size: 1.05rem; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.info .plot { margin-top: 1rem; max-width: 40rem; color: var(--dim); font: 420 1.12rem/1.55 var(--read); font-variation-settings: 'opsz' 18, 'wght' 420; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .info .empty { margin-top: 2rem; color: var(--dim); font-size: 1.2rem; max-width: 36rem; }
 
 .chips { position: absolute; left: 6rem; right: 6rem; bottom: 21.6rem; display: flex; gap: .4rem; align-items: center; }
@@ -154,7 +164,7 @@ body.web #bar .wb { display: none; }
 .detail .meta span { height: 1.9rem; padding: 0 .8rem; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: .3rem; font: 500 .82rem/1 var(--disp); letter-spacing: .08em; color: var(--dim); }
 .detail .meta .score { gap: .5em; color: var(--paper); }
 .detail .meta .score small { font-size: .66rem; letter-spacing: .14em; color: var(--dim); }
-.detail .plot { margin-top: 1.4rem; max-width: 44rem; font-size: 1.15rem; line-height: 1.6; color: rgba(243, 239, 230, .82); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.detail .plot { margin-top: 1.4rem; max-width: 44rem; font: 430 1.22rem/1.6 var(--read); font-variation-settings: 'opsz' 20, 'wght' 430; color: rgba(243, 239, 230, .86); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .detail .people { margin-top: 1.2rem; display: grid; grid-template-columns: 7rem 1fr; gap: .5rem 1rem; font-size: .95rem; max-width: 44rem; }
 .detail .people dt { font: 500 .72rem/1.8 var(--disp); letter-spacing: .18em; text-transform: uppercase; color: var(--faint); }
 .detail .people dd { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -271,6 +281,7 @@ h1.logo.nologo { line-height: inherit; } h1.logo.nologo span { display: inline; 
 .surprise .col h1 { font-size: 4.2rem; line-height: .95; margin-top: 1.2rem; text-wrap: balance; }
 .surprise .col h1.long { font-size: 3.6rem; }
 .surprise .chips { position: static; margin-top: 2.4rem; }
+.surprise .plot { font-family: var(--read); font-variation-settings: 'opsz' 18, 'wght' 420; }
 
 /* ---------- booth ---------- */
 .room.booth { background: radial-gradient(90% 80% at 50% 0%, #1b1712, #08070a 70%); }
@@ -284,7 +295,8 @@ h1.logo.nologo { line-height: inherit; } h1.logo.nologo span { display: inline; 
 .panel .pair { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: .8rem; }
 .panel .pair input { min-width: 0; width: 100%; }
 .panel { position: relative; border-radius: .5rem; padding: 2rem 2rem 1.6rem; display: flex; flex-direction: column; gap: 1rem;
-  background: linear-gradient(180deg, #1c1a20, #121116); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 0 0 1px rgba(255, 255, 255, .04), 0 2rem 4rem -1rem rgba(0, 0, 0, .8); }
+  background: linear-gradient(180deg, rgba(28, 26, 32, .9), rgba(18, 17, 22, .94)), url(../print/paper-fibre-kraft.webp) 0 0 / 18rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 0 0 1px rgba(255, 255, 255, .04), 0 2rem 4rem -1rem rgba(0, 0, 0, .8); }
 .panel::before, .panel::after { content: ''; position: absolute; top: .8rem; width: .55rem; height: .55rem; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #57545e, #1a191e); }
 .panel::before { left: .8rem; } .panel::after { right: .8rem; }
 .panel h3 { font: 500 .78rem/1 var(--mono); letter-spacing: .22em; text-transform: uppercase; color: var(--amber); display: flex; align-items: center; gap: .7rem; }
@@ -445,7 +457,7 @@ body.playing #bar:hover { opacity: 1; }
   box-shadow: inset -3px 0 5px rgba(0, 0, 0, .55), inset 2px 0 2px rgba(255, 255, 255, .1); }
 #load .pk-sp::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(255, 255, 255, .1), transparent 28%, transparent 70%, rgba(0, 0, 0, .28)); }
 /* one grain layer over the whole row, not one per spine, so a long shelf stays cheap */
-#load .shelf::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 900px; pointer-events: none; background: url(../era/grain.svg) 0 0 / 160px; mix-blend-mode: overlay; opacity: .25; }
+#load .shelf::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 900px; pointer-events: none; background: url(../print/dust-speckle.webp) 0 0 / 70rem; mix-blend-mode: screen; opacity: .45; }
 #load .pk-sp .pk-t { flex: 0 1 auto; min-height: 0; writing-mode: vertical-rl; transform: rotate(180deg); font: 700 13px/1 var(--disp); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 1px rgba(0, 0, 0, .35); }
 #load .pk-sp small { flex: none; font: 600 8px/1 var(--disp); letter-spacing: .08em; opacity: .8; }
 #load .pk-sp .pk-y { font-family: var(--mono); font-weight: 400; }

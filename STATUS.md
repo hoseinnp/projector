@@ -9,8 +9,12 @@ finished or a new one comes up.
   screen, era load sequence (reel, VHS, LaserDisc, DVD, Blu-ray, 4K), UI sounds. Works with mouse, keyboard and
   Xbox controller.
 - **Lens room cut.** Rooms change with one camera move: the whole frame pushes in, blurs and dips through a soft
-  black beat, then the next room clears as the light returns (0.92 s). Going back is the same move in 0.46 s,
-  lighter. With Motion off it is a 180 ms fade.
+  black beat with a warm leak at the edges, then the next room clears as the light returns (0.92 s). Going back
+  is the same move in 0.46 s, lighter. With Motion off it is a 180 ms fade.
+- **House print.** A CC0 grain plate over the UI (paused with Motion off, while hidden, and during playback),
+  dust on the load shelf, kraft paper on the Booth panels, Fraunces for titles and Newsreader for plots
+  (self-hosted, OFL), and an 8-second CC0 projector recording under the film load. Files live in
+  `projector-app/ui/print/`.
 - **No lobby room; theater directory.** The app opens on Continue if something is in progress, otherwise Movies
   (Booth when there is no library yet). Y / Start, or Esc from a root room, opens a full-screen directory overlay:
   Gate mark, light field, and a vertical program board of the seven stops. Choosing one lens-cuts into that room
