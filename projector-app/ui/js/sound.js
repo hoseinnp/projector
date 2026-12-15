@@ -1,4 +1,5 @@
-// Every sound is synthesized here, run through a small hall reverb. No audio files.
+// Clicks and cuts are synthesized, run through a small hall. The film load also plays a short
+// recording of a real projector (ui/print/projector.ogg).
 const S = { ctx: null, on: true };
 export const setSound = on => { S.on = on; if (S.out) S.out.gain.value = on ? .8 : 0; };
 
@@ -34,6 +35,16 @@ function hiss({ dur = .1, f = 1000, f2 = 0, type = 'bandpass', q = 1, gain = .1,
 }
 const clunk = (at, k = 1) => { hiss({ dur: .05, f: 900 * k, q: 2, gain: .3, at, send: .1 }); tone({ f: 120 * k, f2: 60 * k, dur: .16, gain: .3, at, send: .1 }); };
 const motor = (at, dur, f = 140) => { tone({ f, f2: f * 1.04, type: 'sawtooth', dur, gain: .02, a: .08, at, lp: 600, send: .05 }); hiss({ dur, f: 1400, q: 4, gain: .02, a: .1, at, send: .05 }); };
+function projector() {
+  if (!live()) return;
+  const play = buf => {
+    const C = S.ctx, s = C.createBufferSource(), g = C.createGain();
+    s.buffer = buf; g.gain.value = .22; s.connect(g); g.connect(S.comp); s.start();
+  };
+  if (S.proj) return play(S.proj);
+  if (S.projP) return;
+  S.projP = fetch(new URL('../print/projector.ogg', import.meta.url)).then(r => r.arrayBuffer()).then(b => S.ctx.decodeAudioData(b)).then(buf => { S.proj = buf; play(buf); }).catch(() => {});
+}
 
 export const SFX = {
   tick() { tone({ f: 2600, f2: 2250, dur: .05, gain: .014, send: .1 }); },
@@ -50,9 +61,9 @@ export const SFX = {
   shelf() { hiss({ dur: .5, f: 500, f2: 1600, q: .8, gain: .05, a: .2, send: .5 }); },
   pull() { hiss({ dur: .35, f: 700, f2: 300, type: 'lowpass', gain: .08, a: .02, send: .2 }); tone({ f: 200, f2: 120, dur: .12, gain: .05, at: .3 }); },
   load: {
-    film(at = 0) { // reel threading, then the projector clatter running up to speed
-      for (let i = 0; i < 40; i++) { const t = at + .3 + i * Math.max(.035, .11 - i * .004); hiss({ dur: .018, f: 2600, q: 5, gain: .06, at: t, send: .15 }); tone({ f: 90, dur: .03, gain: .05, at: t, send: 0 }); }
-      motor(at + .2, 2.6, 60); tone({ f: 3200, dur: .02, gain: .02, at });
+    film(at = 0) { // a real projector under a few synthesized sprocket ticks
+      projector();
+      for (let i = 0; i < 16; i++) { const t = at + .3 + i * .14; hiss({ dur: .016, f: 2400, q: 5, gain: .03, at: t, send: .1 }); }
     },
     vhs(at = 0) { // flap, cassette pulled in, drum spin up, play
       clunk(at, .8); motor(at + .25, 1.4, 120); clunk(at + 1.0, 1.2); tone({ f: 60, f2: 240, type: 'sawtooth', dur: 1.4, gain: .025, at: at + .9, lp: 500, send: .1 }); hiss({ dur: 1.4, f: 5000, q: .5, gain: .015, at: at + 1.6, send: .2 });
