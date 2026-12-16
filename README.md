@@ -29,7 +29,7 @@ cargo build --release
 Run `target/release/projector.exe` and add your folders in the Booth. For the built-in player and a folder you can
 copy to another PC, run `projector-app/pack.ps1` instead: it builds and puts `Projector.exe` and `libmpv-2.dll`
 together in `projector-app/dist/Projector/`. Setup, keys, Trakt and the source layout
-are covered in [projector-app/README.md](projector-app/README.md).
+are covered in [projector-app/README.md](projector-app/README.md). Pull requests run `cargo test` on Windows.
 
 ## In this repo
 
