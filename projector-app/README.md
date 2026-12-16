@@ -99,7 +99,7 @@ powershell -ExecutionPolicy Bypass -File pack.ps1 -Install   # then a per-user c
 powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
 ```
 
-`dist/Projector/` runs as it is: unzip or copy the folder anywhere and start `Projector.exe`. `-Install` is a copy plus shortcut, not a signed NSIS wizard. The pack script stops
+Every pack refreshes `Desktop\Projector.lnk` so it always launches `dist\Projector\Projector.exe` (the build you just packed). `dist/Projector/` also runs as it is: unzip or copy the folder anywhere and start `Projector.exe`. `-Install` is a copy plus Start Menu shortcut, not a signed NSIS wizard. The pack script stops
 before building, with a pointer to **Get libmpv**, if `vendor/libmpv-2.dll` is missing. Without the DLL next to the
 exe, films play in the WebView2 fallback (no Dolby/DTS sound, no subtitles inside MKV files).
 
