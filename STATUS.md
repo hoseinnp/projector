@@ -20,7 +20,8 @@ finished or a new one comes up.
   Gate mark, light field, and a vertical program board of the seven stops. Choosing one lens-cuts into that room
   and clears the back stack so root rooms stay peers.
 - **Package.** `projector-app/pack.ps1` builds the release and puts `Projector.exe` and `libmpv-2.dll` together in
-  `projector-app/dist/Projector/` (`-Zip` adds `dist/Projector.zip`). `-Install` (or `install.ps1`) copies that
+  `projector-app/dist/Projector/` (`-Zip` adds `dist/Projector.zip`). Every pack refreshes `Desktop\Projector.lnk`
+  to that folder, so the desktop shortcut always opens the latest pack. `-Install` (or `install.ps1`) copies that
   folder to `%LOCALAPPDATA%\Programs\Projector` and a Start Menu shortcut; `-Uninstall` removes them. The DLL
   comes from `vendor/` and stays out of git. Not a signed NSIS wizard or updater.
 - **Era covers.** The load sequence's box reads as the real packaging of its era, printed with the title's own
