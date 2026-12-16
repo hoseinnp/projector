@@ -81,6 +81,10 @@ cargo build --release
 The exe lands in `src-tauri/target/release/projector.exe`. The `custom-protocol` feature (on by default in
 Cargo.toml) embeds `ui/` into the exe, so the Tauri CLI isn't needed.
 
+`cargo test` in `src-tauri` is the check that runs before a PR. The same command runs on GitHub
+(`.github/workflows/test.yml`) for every pull request and every push to `main`. It does not need
+`libmpv-2.dll`.
+
 ### Get libmpv
 
 The built-in player needs `libmpv-2.dll` (about 120 MB, GPL, never committed: `vendor/` is git-ignored). Download
@@ -104,7 +108,8 @@ before building, with a pointer to **Get libmpv**, if `vendor/libmpv-2.dll` is m
 exe, films play in the WebView2 fallback (no Dolby/DTS sound, no subtitles inside MKV files).
 
 If the project sits in a very long folder path, MSVC fails with `LNK1104`. Set a short
-`CARGO_TARGET_DIR` (for example `C:\b\projector`) or move the project.
+`CARGO_TARGET_DIR` (for example `C:\b\projector`) or move the project. The GitHub workflow uses
+`C:\t\projector`.
 
 Test runs: `PROJECTOR_DATA=<folder>` keeps settings and the library in that folder instead of yours, and
 `PROJECTOR_QUERY=play=0&diag=1` plays the first title on start and writes what the player saw to

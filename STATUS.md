@@ -24,6 +24,10 @@ finished or a new one comes up.
   to that folder, so the desktop shortcut always opens the latest pack. `-Install` (or `install.ps1`) copies that
   folder to `%LOCALAPPDATA%\Programs\Projector` and a Start Menu shortcut; `-Uninstall` removes them. The DLL
   comes from `vendor/` and stays out of git. Not a signed NSIS wizard or updater.
+- **CI.** Every pull request and every push to `main` runs `cargo test --locked` in `projector-app/src-tauri`
+  on a Windows GitHub runner (`.github/workflows/test.yml`). The link directory is `C:\t\projector` so a deep
+  checkout path does not trip MSVC `LNK1104`. `libmpv-2.dll` is not required: it is loaded only when a film
+  plays. This does not pack the app or exercise playback, HDR, or a large library.
 - **Era covers.** The load sequence's box reads as the real packaging of its era, printed with the title's own
   poster: a 35 mm film can with a paper label, a worn card VHS sleeve, a 12-inch LaserDisc jacket with ring wear,
   a black DVD keep case with its clear sleeve, the blue Blu-ray case and the black 4K UHD case, each with its era
@@ -274,7 +278,8 @@ The same rules, written for coding agents, are in [AGENTS.md](AGENTS.md).
   - PRs are squash-merged, and their branch deleted, after approval.
 - **Keep this file current.** Move items to Done, add new ones to Next, in the same PR.
 - **Build and test.** See [projector-app/README.md](projector-app/README.md). `libmpv-2.dll` is not in git: the
-  README says where to get it. For test runs, point `PROJECTOR_DATA` at a throwaway folder so your own library and
-  settings stay untouched.
+  README says where to get it. `cargo test` in `projector-app/src-tauri` also runs on GitHub for every pull
+  request and every push to `main`. For local app runs, point `PROJECTOR_DATA` at a throwaway folder so your own
+  library and settings stay untouched.
 - **History rewrite.** `main` was rewritten on 2026-12-03. If you cloned before then, clone again, or run
   `git fetch` followed by `git reset --hard origin/main`.
