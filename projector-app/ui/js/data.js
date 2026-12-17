@@ -120,6 +120,7 @@ const call = async (cmd, args = {}) => {
       Object.assign(it, { title: d.title, year: d.year, genres: d.genres, plot: d.plot, director: d.director, runtime: d.runtime || 0, rating: d.rating || 0, tmdbId: args.tmdbId, source: 'fixed' });
       return structuredClone(demo);
     }
+    case 'show_episodes': { const it = demo.items.find(i => i.id === args.id); return it ? { episodes: it.episodes || [], absent: it.absent || [] } : { episodes: [], absent: [] }; }
     case 'open_in_app': { const it = demo.items.find(i => i.id === args.id); return args.episode ? it.episodes.find(e => e.id === args.episode).path : it.path; }
     case 'set_progress': { const it = demo.items.find(i => i.id === args.id), t = args.episode ? it.episodes.find(e => e.id === args.episode) : it; t.resume = args.position; t.length = args.length; return null; }
     case 'subtitles': return [{ label: 'English', lang: 'en', vtt: 'WEBVTT\n\n00:00:01.000 --> 00:00:09.000\nThis is how subtitles look in Projector.\n' }];
@@ -134,6 +135,7 @@ export const api = {
   setSettings: settings => call('set_settings', { settings }),
   pickFolder: () => call('pick_folder'),
   scan: () => call('scan_library'),
+  showEpisodes: id => call('show_episodes', { id }),
   watch: (id, episode, value) => call('set_watch_state', { id, episode: episode || null, value }),
   play: (id, episode) => call('play', { id, episode: episode || null }),
   reveal: path => call('reveal', { path }),
@@ -201,6 +203,7 @@ export const MOODS = [
 // next episode to watch: the first unwatched one after the last watched
 export function nextUp(it) {
   const eps = [...(it.episodes || [])].sort((a, b) => a.season - b.season || a.episode - b.episode);
+  if (!eps.length) return it.nextUp || null;
   let last = -1;
   eps.forEach((e, i) => { if (e.state === 'watched') last = i; });
   return eps.slice(last + 1).find(e => e.state !== 'watched') || eps.find(e => e.state !== 'watched') || eps[0];

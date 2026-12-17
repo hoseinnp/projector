@@ -139,6 +139,56 @@ pub struct Item {
     pub fanart_tried: bool,
     /// the poster was picked by hand on the Find cover screen: it wins over NFO, folder and TMDB art
     pub hand_poster: bool,
+    /// filled when a series is sent to the screen, so the browse rooms do not carry every episode
+    pub episode_count: u32,
+    pub season_count: u32,
+    pub next_up: Option<NextMark>,
+}
+
+/// Enough of the next episode for a card or a Play button, without its path, still, or plot.
+#[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct NextMark {
+    pub id: String,
+    pub season: u32,
+    pub episode: u32,
+    pub episode_end: u32,
+    pub title: String,
+    pub state: String,
+}
+
+/// The same pick the screen uses: the first unwatched episode after the last watched one.
+pub fn next_mark(eps: &[Episode]) -> Option<NextMark> {
+    if eps.is_empty() {
+        return None;
+    }
+    let mut eps: Vec<&Episode> = eps.iter().collect();
+    eps.sort_by_key(|e| (e.season, e.episode));
+    let mut last = None;
+    for (i, e) in eps.iter().enumerate() {
+        if e.state == "watched" {
+            last = Some(i);
+        }
+    }
+    let start = last.map(|i| i + 1).unwrap_or(0);
+    let e = eps.iter().skip(start).find(|e| e.state != "watched").or_else(|| eps.iter().find(|e| e.state != "watched")).or_else(|| eps.first())?;
+    Some(NextMark { id: e.id.clone(), season: e.season, episode: e.episode, episode_end: e.episode_end, title: e.title.clone(), state: e.state.clone() })
+}
+
+/// A copy for the screen. Series keep counts and the next episode, and drop the episode bodies.
+pub fn for_screen(it: &Item, now: u64) -> Item {
+    let mut it = it.clone();
+    if it.kind == "show" {
+        if !it.absent.is_empty() {
+            classify(&mut it, now);
+        }
+        it.episode_count = it.episodes.len() as u32;
+        it.season_count = it.episodes.iter().map(|e| e.season).collect::<std::collections::HashSet<_>>().len() as u32;
+        it.next_up = next_mark(&it.episodes);
+        it.episodes.clear();
+        it.absent.clear();
+    }
+    it
 }
 
 // Containers and elementary streams a home-theater folder actually holds.
@@ -678,6 +728,27 @@ mod tests {
         assert!(ep_re().is_match("Chernobyl.S01E02.1080p.mkv"));
         assert!(ep_re().is_match("The Office - 2x05 - Halloween.avi"));
         assert!(!ep_re().is_match("Heat (1995).mkv"));
+    }
+
+    #[test]
+    fn lean_show_keeps_the_next_episode_and_drops_the_bodies() {
+        let mut it = Item { kind: "show".into(), ..Item::default() };
+        it.episodes = vec![
+            Episode { id: "a".into(), season: 1, episode: 1, state: "watched".into(), ..Episode::default() },
+            Episode { id: "b".into(), season: 1, episode: 2, state: "unwatched".into(), title: "Next".into(), ..Episode::default() },
+            Episode { id: "c".into(), season: 2, episode: 1, state: "unwatched".into(), ..Episode::default() },
+        ];
+        it.absent = vec![Absent { season: 1, episode: 3, ..Absent::default() }];
+        let lean = for_screen(&it, 0);
+        assert!(lean.episodes.is_empty());
+        assert!(lean.absent.is_empty());
+        assert_eq!(lean.episode_count, 3);
+        assert_eq!(lean.season_count, 2);
+        assert_eq!(lean.next_up.unwrap().id, "b");
+        assert_eq!(it.episodes.len(), 3, "the library copy keeps every episode");
+        let film = for_screen(&Item { kind: "film".into(), path: "a.mkv".into(), ..Item::default() }, 0);
+        assert_eq!(film.path, "a.mkv");
+        assert!(film.next_up.is_none());
     }
 
     #[test]
