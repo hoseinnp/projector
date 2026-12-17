@@ -1,0 +1,18 @@
+shutter.ogg
+A Holga 120S shutter: two mechanical clicks, 2.1 seconds. The file is the Commons recording, copied as-is.
+Source: https://commons.wikimedia.org/wiki/File:Holga_shuttersound.ogg
+Direct file: https://upload.wikimedia.org/wikipedia/commons/e/ec/Holga_shuttersound.ogg
+Original filename: Holga shuttersound.ogg
+Author: Doitashimashite
+License: Public domain. The author released it with the Commons public-domain dedication (template PD-user-nl). Attribution is not required.
+
+latch.ogg
+A short heavy lock or door impact, 0.95 seconds, from the keys, locks, and door recordings.
+Source: https://opengameart.org/content/202-more-sound-effects
+Zip: https://opengameart.org/sites/default/files/MoreSounds.zip
+File kept from the zip: Keys, Locks, Door/Key_Lock_Door_02.wav
+Author: OwlishMedia
+License: CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/
+Saved as Ogg Vorbis. No trim or other edit.
+
+Not kept: Kenney Interface Sounds (CC0) includes switch_, drop_, and close_, but those are interface tones. The StarNinjas click pack is only files named click. File:VHS SFX.flac is CC0, but it is 72 seconds of noise floor and operation, not a short tape-in sound.

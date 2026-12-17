@@ -35,6 +35,17 @@ function hiss({ dur = .1, f = 1000, f2 = 0, type = 'bandpass', q = 1, gain = .1,
 }
 const clunk = (at, k = 1) => { hiss({ dur: .05, f: 900 * k, q: 2, gain: .3, at, send: .1 }); tone({ f: 120 * k, f2: 60 * k, dur: .16, gain: .3, at, send: .1 }); };
 const motor = (at, dur, f = 140) => { tone({ f, f2: f * 1.04, type: 'sawtooth', dur, gain: .02, a: .08, at, lp: 600, send: .05 }); hiss({ dur, f: 1400, q: 4, gain: .02, a: .1, at, send: .05 }); };
+const clips = {};
+function clip(name, gain = .4) {
+  if (!live()) return;
+  const play = buf => {
+    const C = S.ctx, s = C.createBufferSource(), g = C.createGain();
+    s.buffer = buf; g.gain.value = gain; s.connect(g); g.connect(S.comp); s.start();
+  };
+  if (clips[name]) return play(clips[name]);
+  if (clips[name + "P"]) return;
+  clips[name + "P"] = fetch(new URL("../print/media/" + name + ".ogg", import.meta.url)).then(r => r.arrayBuffer()).then(b => S.ctx.decodeAudioData(b)).then(buf => { clips[name] = buf; play(buf); }).catch(() => {});
+}
 function projector() {
   if (!live()) return;
   const play = buf => {
@@ -59,7 +70,7 @@ export const SFX = {
   spin() { for (let i = 0; i < 18; i++) hiss({ dur: .02, f: 2200, q: 3, gain: .08, at: i * (.04 + i * .006), send: .1 }); },
   // the load sequence, one per machine
   shelf() { hiss({ dur: .5, f: 500, f2: 1600, q: .8, gain: .05, a: .2, send: .5 }); },
-  shutter() { hiss({ dur: .07, f: 1600, f2: 280, q: 1.1, gain: .1, send: .2 }); tone({ f: 86, f2: 48, dur: .11, gain: .09, send: .12 }); },
+  shutter() { clip('shutter', .5); },
   pull() { hiss({ dur: .35, f: 700, f2: 300, type: 'lowpass', gain: .08, a: .02, send: .2 }); tone({ f: 200, f2: 120, dur: .12, gain: .05, at: .3 }); },
   load: {
     film(at = 0) { // a real projector under a few synthesized sprocket ticks
@@ -67,12 +78,12 @@ export const SFX = {
       for (let i = 0; i < 16; i++) { const t = at + .3 + i * .14; hiss({ dur: .016, f: 2400, q: 5, gain: .03, at: t, send: .1 }); }
     },
     vhs(at = 0) { // flap, cassette pulled in, drum spin up, play
-      clunk(at, .8); motor(at + .25, 1.4, 120); clunk(at + 1.0, 1.2); tone({ f: 60, f2: 240, type: 'sawtooth', dur: 1.4, gain: .025, at: at + .9, lp: 500, send: .1 }); hiss({ dur: 1.4, f: 5000, q: .5, gain: .015, at: at + 1.6, send: .2 });
+      clip('latch', .55); clunk(at, .8); motor(at + .25, 1.4, 120); clunk(at + 1.0, 1.2); tone({ f: 60, f2: 240, type: 'sawtooth', dur: 1.4, gain: .025, at: at + .9, lp: 500, send: .1 }); hiss({ dur: 1.4, f: 5000, q: .5, gain: .015, at: at + 1.6, send: .2 });
     },
-    ld(at = 0) { motor(at, .9, 100); clunk(at + .9, .7); tone({ f: 40, f2: 380, type: 'triangle', dur: 2.4, gain: .04, at: at + 1.1, lp: 900, send: .2 }); hiss({ dur: 2, f: 3000, f2: 7000, q: 2, gain: .01, at: at + 1.4, send: .3 }); },
-    dvd(at = 0) { motor(at, .7, 130); clunk(at + .7); tone({ f: 80, f2: 900, type: 'triangle', dur: 1.6, gain: .025, at: at + .9, lp: 1400, send: .2 }); hiss({ dur: .05, f: 2400, q: 6, gain: .05, at: at + 2.1 }); },
-    br(at = 0) { motor(at, .6, 150); clunk(at + .6, 1.1); tone({ f: 120, f2: 1400, dur: 1.3, gain: .02, at: at + .8, lp: 3000, send: .3 }); [523.25, 783.99].forEach((f, i) => tone({ f, dur: 1, gain: .02, at: at + 1.9 + i * .08, send: .7 })); },
-    k(at = 0) { motor(at, .6, 160); clunk(at + .6, 1.2); tone({ f: 140, f2: 1800, dur: 1.2, gain: .02, at: at + .8, lp: 3600, send: .3 }); [392, 587.33, 880].forEach((f, i) => tone({ f, dur: 1.6, gain: .022, at: at + 1.9 + i * .09, send: .8 })); },
+    ld(at = 0) { clip('latch', .4); motor(at, .9, 100); clunk(at + .9, .7); tone({ f: 40, f2: 380, type: 'triangle', dur: 2.4, gain: .04, at: at + 1.1, lp: 900, send: .2 }); hiss({ dur: 2, f: 3000, f2: 7000, q: 2, gain: .01, at: at + 1.4, send: .3 }); },
+    dvd(at = 0) { clip('latch', .4); motor(at, .7, 130); clunk(at + .7); tone({ f: 80, f2: 900, type: 'triangle', dur: 1.6, gain: .025, at: at + .9, lp: 1400, send: .2 }); hiss({ dur: .05, f: 2400, q: 6, gain: .05, at: at + 2.1 }); },
+    br(at = 0) { clip('latch', .4); motor(at, .6, 150); clunk(at + .6, 1.1); tone({ f: 120, f2: 1400, dur: 1.3, gain: .02, at: at + .8, lp: 3000, send: .3 }); [523.25, 783.99].forEach((f, i) => tone({ f, dur: 1, gain: .02, at: at + 1.9 + i * .08, send: .7 })); },
+    k(at = 0) { clip('latch', .4); motor(at, .6, 160); clunk(at + .6, 1.2); tone({ f: 140, f2: 1800, dur: 1.2, gain: .02, at: at + .8, lp: 3600, send: .3 }); [392, 587.33, 880].forEach((f, i) => tone({ f, dur: 1.6, gain: .022, at: at + 1.9 + i * .09, send: .8 })); },
   },
   screen: {
     film() { for (let i = 0; i < 6; i++) tone({ f: 1000, dur: .06, gain: .03, at: i * .28 + .05, send: .2 }); },

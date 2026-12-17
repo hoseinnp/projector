@@ -24,17 +24,15 @@ const camT = c => `scale(${base() * c.z}) translate(${800 - c.x}px,${450 - c.y}p
 
 // ---- the physical things (the box and its spines are in packaging.js) ----
 function media(era, it) {
-  const label = `<div style="position:absolute;inset:23%;border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px rgba(0,0,0,.2)">${posterHTML(it, false)}</div><div style="position:absolute;left:50%;top:50%;width:15%;height:15%;margin:-7.5%;border-radius:50%;background:#0a0a0c;box-shadow:0 0 0 5px rgba(255,255,255,.45)"></div>`;
-  const disc = (size, bg) => ({ w: size, h: size, html: `<div class="platter" style="position:absolute;inset:0;border-radius:50%;background:${bg};box-shadow:0 22px 46px rgba(0,0,0,.62),inset 0 0 0 1px rgba(255,255,255,.5),inset 0 -16px 28px rgba(0,0,0,.38)"></div><div class="glint"></div>${label}` });
+  const hub = `<div class="hub">${posterHTML(it, false)}</div>`;
+  const disc = (size, filter) => ({ w: size, h: size, html: `<img class="plate" src="print/media/disc-face.webp" alt="" style="filter:${filter}"><div class="glint"></div>${hub}` });
   switch (era) {
-    case 'film': return { w: 320, h: 320, html: `<svg viewBox="0 0 320 320" width="320" height="320"><circle cx="160" cy="160" r="156" fill="#9a9aa0"/><circle cx="160" cy="160" r="150" fill="#3a2a1c"/>${Array.from({ length: 9 }, (_, i) => `<circle cx="160" cy="160" r="${70 + i * 9}" fill="none" stroke="#2a1d12" stroke-width="1"/>`).join('')}<circle cx="160" cy="160" r="66" fill="#b4b4ba"/>${Array.from({ length: 6 }, (_, i) => { const a = i * Math.PI / 3; return `<circle cx="${160 + Math.cos(a) * 40}" cy="${160 + Math.sin(a) * 40}" r="16" fill="#1a1a1c"/>`; }).join('')}<circle cx="160" cy="160" r="12" fill="#2a2a2e"/></svg>` };
-    case 'vhs': return { w: 188, h: 103, html: `<div style="position:absolute;inset:0;border-radius:5px;background:linear-gradient(#232326,#0e0e10);box-shadow:0 10px 30px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.12)"></div>
-      <div style="position:absolute;left:18px;right:18px;top:8px;height:30px;background:#f4f1e8;border-radius:2px;padding:5px 8px;font:600 14px/1.15 Fraunces,Georgia,serif;color:#1c2a7a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.title)}</div>
-      <div style="position:absolute;left:46px;width:96px;top:50px;height:34px;border-radius:3px;background:rgba(40,32,26,.85);box-shadow:inset 0 0 0 1px #000;overflow:hidden">${[22, 74].map(x => `<div style="position:absolute;left:${x - 15}px;top:2px;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle,#eee 0 5px,#2a2018 6px 9px,#5a4636 10px)"></div>`).join('')}</div>` };
-    case 'ld': return disc(300, 'conic-gradient(from 20deg,#c8c8d0,#ffb3b3,#fff1a8,#b3ffc0,#a8e6ff,#d4b3ff,#c8c8d0)');
-    case 'dvd': return disc(240, 'conic-gradient(from 10deg,#d8d8dc,#f6f0ff,#b8c6d8,#f0e6d0,#cfd8e6,#e8d8f0,#d8d8dc)');
-    case 'br': return disc(240, 'conic-gradient(from 10deg,#9fb2e0,#d8c8ff,#7f9ad8,#e0d0ff,#a8c0f0,#9fb2e0)');
-    default: return disc(240, 'conic-gradient(from 10deg,#c8ccd8,#e8e0ff,#a0a8c0,#f0e8d8,#c0c8e0,#c8ccd8)');
+    case 'film': return { w: 320, h: 320, html: `<img class="plate" src="print/media/film-reel.webp" alt="">` };
+    case 'vhs': return { w: 240, h: 130, html: `<img class="plate" src="print/media/vhs-cassette.webp" alt=""><div class="tape-name">${esc(it.title)}</div>` };
+    case 'ld': return disc(300, 'saturate(1.35) contrast(1.04)');
+    case 'dvd': return disc(240, 'saturate(.9) contrast(1.06)');
+    case 'br': return disc(240, 'saturate(1.15) hue-rotate(18deg) contrast(1.08)');
+    default: return disc(240, 'saturate(1.2) sepia(.28) contrast(1.05)');
   }
 }
 const CAM = { vhs: 2, ld: 1.7, dvd: 2, br: 2.2, k: 2.2 };
@@ -69,7 +67,7 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
   x = 800 + d / 2 + 4;
   while (x < 1680) { spines += shelfSpine(x, k++); x += d + 4; }
   const m = media(era, it), under = era === 'vhs' || era === 'ld';
-  const mediaEl = `<div class="media" style="left:${-m.w / 2}px;top:${-m.h / 2}px;width:${m.w}px;height:${m.h}px">${m.html}</div>`;
+  const mediaEl = `<div class="media ${era}" style="left:${-m.w / 2}px;top:${-m.h / 2}px;width:${m.w}px;height:${m.h}px">${m.html}</div>`;
   const sp = spine(era, spineInfo(it), d);
   el.innerHTML = `<div class="world" style="perspective:2400px">
       <div class="scene">${sceneSVG(era)}</div>
@@ -109,7 +107,11 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
   const boxTo = (t, dur, ease = OUT, delay = 0) => { const a = A(box, [{ transform: boxT }, { transform: t }], dur, ease, delay); boxT = t; return a; };
   const medTo = (frames, dur, ease = OUT, delay = 0) => { const a = A(med, [{ transform: medT }, ...frames], dur, ease, delay); medT = frames[frames.length - 1].transform; return a; };
   const SOFT = 'cubic-bezier(.22,.8,.24,1)';
-  const spin = (deg, dur, delay = 0) => { const g = med.querySelector('.glint'); if (g) A(g, [{ rotate: '0deg' }, { rotate: deg + 'deg' }], dur, 'linear', delay); };
+  const spin = (deg, dur, delay = 0) => {
+    const g = med.querySelector('.glint'), plate = med.querySelector('.plate');
+    if (g) A(g, [{ rotate: '0deg' }, { rotate: deg + 'deg' }], dur, 'linear', delay);
+    if (plate && !med.classList.contains('vhs') && !med.classList.contains('film')) A(plate, [{ rotate: '0deg' }, { rotate: (deg * .35) + 'deg' }], dur, 'linear', delay);
+  };
 
   try {
     A(el, [{ opacity: 0 }, { opacity: 1 }], 380, 'linear');
