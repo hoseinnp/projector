@@ -36,6 +36,13 @@ Read [STATUS.md](STATUS.md) first: it says what is built, what is next, and who 
 
 API keys (TMDB, Trakt), tokens, personal email addresses, and machine-specific paths.
 
+## Print
+
+When a task needs a texture, a sound, a typeface, a photograph, or an effect, follow
+[`.cursor/skills/bringing-print/SKILL.md`](.cursor/skills/bringing-print/SKILL.md) (in chat, `/bringing-print`).
+Search the public web. Bring in one CC0, public-domain, or SIL OFL piece, with the license note the house print
+and the load recordings use. Fetching a file does not restyle a room.
+
 ## Design bar
 
 The app must feel like a cinema, not a web page: no scrolling pages and no website-style navigation. Rooms change
