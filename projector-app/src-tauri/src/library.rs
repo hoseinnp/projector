@@ -141,8 +141,15 @@ pub struct Item {
     pub hand_poster: bool,
 }
 
+// Containers and elementary streams a home-theater folder actually holds.
+// Disc images stay in the index for libmpv; the WebView2 <video> fallback does not play them.
+// Subtitles, images, nfo, text playlists, archives, and audio-only files are not films.
 const VIDEO: &[&str] = &[
-    "mkv", "mp4", "m4v", "avi", "mov", "wmv", "ts", "m2ts", "mpg", "mpeg", "webm", "vob", "iso", "divx", "flv",
+    "mkv", "mk3d", "mp4", "m4v", "m4p", "avi", "mov", "qt", "wmv", "wm", "asf", "webm", "ogm", "ogv", "flv", "f4v",
+    "divx", "xvid", "3gp", "3g2", "nut", "nsv", "rm", "rmvb", "mxf", "y4m", "ivf",
+    "ts", "m2ts", "mts", "m2t", "m2p", "tp", "trp", "ts4", "mpg", "mpeg", "mpeg2", "mpe", "mp2", "mpv", "m1v", "m2v",
+    "vob", "evob", "dat", "tod", "mod", "wtv", "dvr-ms", "vdr", "rec", "movie",
+    "h264", "264", "avc", "h265", "265", "hevc", "iso", "img",
 ];
 
 fn re(cell: &'static OnceLock<Regex>, pat: &str) -> &'static Regex {
@@ -671,6 +678,17 @@ mod tests {
         assert!(ep_re().is_match("Chernobyl.S01E02.1080p.mkv"));
         assert!(ep_re().is_match("The Office - 2x05 - Halloween.avi"));
         assert!(!ep_re().is_match("Heat (1995).mkv"));
+    }
+
+    #[test]
+    fn video_extensions() {
+        for ext in ["mts", "m2v", "ogv", "dvr-ms", "mk3d", "hevc", "img", "evob", "wtv"] {
+            assert!(is_video(Path::new(&format!("film.{ext}"))), "{ext}");
+        }
+        assert!(is_video(Path::new("FILM.ISO")), "extension check is case-insensitive");
+        for ext in ["srt", "nfo", "jpg", "strm", "m3u", "m3u8", "pls", "mp3", "flac", "rar"] {
+            assert!(!is_video(Path::new(&format!("film.{ext}"))), "{ext}");
+        }
     }
 
     #[test]

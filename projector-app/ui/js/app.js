@@ -274,10 +274,10 @@ const reveal = (el, dy = '.6rem') => motion() && el.animate([{ opacity: 0, trans
 
 let DIAG = null; // a test run: the player reports what it saw
 let pending = null; // what the outside player is showing, for the "Finished it?" question
-// formats the built-in player tries; anything else, or a file it can't decode, goes to your own player
+// The page player can try these. libmpv, when it is beside the app, plays every file the scanner indexed, including disc images.
 const PLAYABLE = /\.(mp4|m4v|mkv|webm|mov|ogv)$/i;
-let MPV = false; // libmpv sits next to the app: everything but disc images plays inside
-const playable = p => MPV ? !/\.iso$/i.test(p) : PLAYABLE.test(p);
+let MPV = false;
+const playable = p => MPV || PLAYABLE.test(p);
 async function playItem(it, ep) {
   if (it.kind === 'show' && !ep) ep = nextUp(it);
   if (it.kind === 'show' && !ep) return toast('No episodes found for this series.');

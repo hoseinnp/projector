@@ -6,7 +6,9 @@ finished or a new one comes up.
 ## Done
 
 - **App shell.** Full-screen rooms (Movies, TV, Moods, Eras and years, Continue, Surprise me, Booth), film detail
-  screen, era load sequence (reel, VHS, LaserDisc, DVD, Blu-ray, 4K), UI sounds. Works with mouse, keyboard and
+  screen, era load sequence (reel, VHS, LaserDisc, DVD, Blu-ray, 4K), UI sounds. The load is a camera move:
+  the case comes off the shelf, the tape slides into the deck or the disc settles on the tray, a shutter
+  blinks, and the picture takes the frame. With Motion off it goes straight to playback. Works with mouse, keyboard and
   Xbox controller.
 - **Lens room cut.** Rooms change with one camera move: the whole frame pushes in, blurs and dips through a soft
   black beat with a warm leak at the edges, then the next room clears as the light returns (0.92 s). Going back
@@ -35,6 +37,8 @@ finished or a new one comes up.
   shelf reads as a row of real cases. The wear, plastic and gloss are original drawings in `projector-app/ui/era/`
   that can be replaced file for file (its README says how). **Default art, pending idinkhosravian's final pass.**
 - **Library.** Kodi-style folders on several drives, NFO files and local artwork, messy file names cleaned up.
+  The scan keeps the containers and elementary streams a home library actually uses (including disc images)
+  and leaves out subtitles, pictures, playlists, archives, and audio-only files.
 - **Metadata.** TMDB with the user's own key, cached locally so it shows offline.
 - **Clear logos and Find cover.** With the user's own Fanart.tv personal key (Booth, Lens panel), Fetch details
   saves each title's clear logo and clear art (English first, then textless, then most liked; HD first) beside the
@@ -103,7 +107,9 @@ finished or a new one comes up.
     overlay model cannot do exclusive-mode passthrough without breaking some GPUs).
   - Booth switches **Bitstream audio** (SPDIF/HDMI TrueHD/DTS-HD) and **Exclusive audio** (WASAPI exclusive).
     Both default off; they apply the next time you press Play.
-  - If the DLL is missing, it falls back to WebView2 video, which has no AC3/E-AC3 sound.
+  - With libmpv, Play opens every file the scan indexed, including `.iso` and `.img`. Without the DLL, the
+    page player only tries mp4, m4v, mkv, webm, mov, and ogv; anything else goes to the user's own player.
+    WebView2 video has no AC3/E-AC3 sound.
   - Or the user's own player, followed by a "Finished it?" prompt.
   - Resume, 90% counts as watched, next-episode card, sidecar and embedded subtitles.
   - Audio and subtitle menu: a dim panel over the picture with two columns, Audio and Subtitles (with Off).
@@ -245,7 +251,8 @@ In the packed app on a throwaway `PROJECTOR_DATA`, against real services (14 che
   browser only), a series lookup for OMDb in the app (unit test only). Multi-episode files (`S01E01E02`,
   `S01E01-E02`, `S01E01-02`) and absolute-numbered episodes in `tvshow.nfo` folders are parsed and covered in
   `gaps()` (tested by `cargo test`). Bitstream/exclusive audio and `gpu-next` on a real HDR display are not
-  live-checked; `cargo test` covers art-cache prune and old settings without the new audio fields.
+  live-checked; `cargo test` covers art-cache prune, which extensions count as video, and old settings without
+  the new audio fields. A real disc image and the load move on a packed build are not live-checked.
 
 ## Roles
 

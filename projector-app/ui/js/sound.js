@@ -59,6 +59,7 @@ export const SFX = {
   spin() { for (let i = 0; i < 18; i++) hiss({ dur: .02, f: 2200, q: 3, gain: .08, at: i * (.04 + i * .006), send: .1 }); },
   // the load sequence, one per machine
   shelf() { hiss({ dur: .5, f: 500, f2: 1600, q: .8, gain: .05, a: .2, send: .5 }); },
+  shutter() { hiss({ dur: .07, f: 1600, f2: 280, q: 1.1, gain: .1, send: .2 }); tone({ f: 86, f2: 48, dur: .11, gain: .09, send: .12 }); },
   pull() { hiss({ dur: .35, f: 700, f2: 300, type: 'lowpass', gain: .08, a: .02, send: .2 }); tone({ f: 200, f2: 120, dur: .12, gain: .05, at: .3 }); },
   load: {
     film(at = 0) { // a real projector under a few synthesized sprocket ticks
