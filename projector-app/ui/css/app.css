@@ -507,6 +507,12 @@ body.playing #bar:hover { opacity: 1; }
 #load .black h2 { margin-top: 1rem; font-size: 3rem; line-height: 1; }
 #load .black p { margin-top: 1rem; color: var(--faint); }
 #load .skip { position: absolute; right: 2.4rem; bottom: 1.6rem; }
+#load .glint { position: absolute; inset: -8%; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
+  background: conic-gradient(from 200deg, transparent 0 60%, rgba(255,255,255,.7) 76%, transparent 88%); }
+#load .gate { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+#load .gate i { position: absolute; left: 0; right: 0; height: 52%; background: #000; transform: scaleY(0); }
+#load .gate i:first-child { top: 0; transform-origin: top center; }
+#load .gate i:last-child { bottom: 0; transform-origin: bottom center; }
 
 /* screen intros, one per era */
 .intro { position: absolute; inset: 0; opacity: 0; }

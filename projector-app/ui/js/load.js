@@ -25,11 +25,11 @@ const camT = c => `scale(${base() * c.z}) translate(${800 - c.x}px,${450 - c.y}p
 // ---- the physical things (the box and its spines are in packaging.js) ----
 function media(era, it) {
   const label = `<div style="position:absolute;inset:23%;border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px rgba(0,0,0,.2)">${posterHTML(it, false)}</div><div style="position:absolute;left:50%;top:50%;width:15%;height:15%;margin:-7.5%;border-radius:50%;background:#0a0a0c;box-shadow:0 0 0 5px rgba(255,255,255,.45)"></div>`;
-  const disc = (size, bg) => ({ w: size, h: size, html: `<div style="position:absolute;inset:0;border-radius:50%;background:${bg};box-shadow:0 10px 40px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.4)"></div>${label}` });
+  const disc = (size, bg) => ({ w: size, h: size, html: `<div class="platter" style="position:absolute;inset:0;border-radius:50%;background:${bg};box-shadow:0 22px 46px rgba(0,0,0,.62),inset 0 0 0 1px rgba(255,255,255,.5),inset 0 -16px 28px rgba(0,0,0,.38)"></div><div class="glint"></div>${label}` });
   switch (era) {
     case 'film': return { w: 320, h: 320, html: `<svg viewBox="0 0 320 320" width="320" height="320"><circle cx="160" cy="160" r="156" fill="#9a9aa0"/><circle cx="160" cy="160" r="150" fill="#3a2a1c"/>${Array.from({ length: 9 }, (_, i) => `<circle cx="160" cy="160" r="${70 + i * 9}" fill="none" stroke="#2a1d12" stroke-width="1"/>`).join('')}<circle cx="160" cy="160" r="66" fill="#b4b4ba"/>${Array.from({ length: 6 }, (_, i) => { const a = i * Math.PI / 3; return `<circle cx="${160 + Math.cos(a) * 40}" cy="${160 + Math.sin(a) * 40}" r="16" fill="#1a1a1c"/>`; }).join('')}<circle cx="160" cy="160" r="12" fill="#2a2a2e"/></svg>` };
     case 'vhs': return { w: 188, h: 103, html: `<div style="position:absolute;inset:0;border-radius:5px;background:linear-gradient(#232326,#0e0e10);box-shadow:0 10px 30px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.12)"></div>
-      <div style="position:absolute;left:18px;right:18px;top:8px;height:30px;background:#f4f1e8;border-radius:2px;padding:5px 8px;font:400 15px/1 'Ink Free','Segoe Print',cursive;color:#1c2a7a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.title)}</div>
+      <div style="position:absolute;left:18px;right:18px;top:8px;height:30px;background:#f4f1e8;border-radius:2px;padding:5px 8px;font:600 14px/1.15 Fraunces,Georgia,serif;color:#1c2a7a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.title)}</div>
       <div style="position:absolute;left:46px;width:96px;top:50px;height:34px;border-radius:3px;background:rgba(40,32,26,.85);box-shadow:inset 0 0 0 1px #000;overflow:hidden">${[22, 74].map(x => `<div style="position:absolute;left:${x - 15}px;top:2px;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle,#eee 0 5px,#2a2018 6px 9px,#5a4636 10px)"></div>`).join('')}</div>` };
     case 'ld': return disc(300, 'conic-gradient(from 20deg,#c8c8d0,#ffb3b3,#fff1a8,#b3ffc0,#a8e6ff,#d4b3ff,#c8c8d0)');
     case 'dvd': return disc(240, 'conic-gradient(from 10deg,#d8d8dc,#f6f0ff,#b8c6d8,#f0e6d0,#cfd8e6,#e8d8f0,#d8d8dc)');
@@ -88,6 +88,7 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
       </div>
       ${under ? '' : mediaEl}
     </div>
+    <div class="gate" aria-hidden="true"><i></i><i></i></div>
     <div class="cap"><div class="b">${BADGE[era]}</div><h2 class="t-${fam.type}">${esc(it.title)}</h2><p>${E.name} · ${it.year || ''}${ep ? ' · ' + epCode(ep) : ''}</p></div>
     <div class="black"><div><small>Now playing</small><h2 class="t-${fam.type}">${esc(it.title)}${ep ? ' <span style="opacity:.6">' + epCode(ep) + '</span>' : ''}</h2><p>${esc(note)}</p></div></div>
     <div class="hints skip"><span><kbd>Enter</kbd>Skip</span><span><kbd>Esc</kbd>Cancel</span></div>`;
@@ -107,6 +108,8 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
   if (era === 'vhs') med.style.rotate = '90deg';
   const boxTo = (t, dur, ease = OUT, delay = 0) => { const a = A(box, [{ transform: boxT }, { transform: t }], dur, ease, delay); boxT = t; return a; };
   const medTo = (frames, dur, ease = OUT, delay = 0) => { const a = A(med, [{ transform: medT }, ...frames], dur, ease, delay); medT = frames[frames.length - 1].transform; return a; };
+  const SOFT = 'cubic-bezier(.22,.8,.24,1)';
+  const spin = (deg, dur, delay = 0) => { const g = med.querySelector('.glint'); if (g) A(g, [{ rotate: '0deg' }, { rotate: deg + 'deg' }], dur, 'linear', delay); };
 
   try {
     A(el, [{ opacity: 0 }, { opacity: 1 }], 380, 'linear');
@@ -174,28 +177,33 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
       camTo(scx * .6 + 320, ly - 85, CAM[era], 1300);
       SFX.load[era](.7);
       if (era === 'vhs') {
-        medTo([{ transform: bt(scx, ly - 50, 0, lw / m.w * 1.04, 0) }], 1200, IO);
-        await step(1250);
-        medTo([{ transform: bt(scx, ly + 4, 0, lw / m.w * .98, 62) }], 520, IN);
-        A(med, [{ clipPath: 'inset(0 0 0 0)', opacity: 1 }, { clipPath: 'inset(0 0 100% 0)', opacity: 1 }], 520, IN, 120);
-        await step(700);
+        medTo([{ transform: bt(scx, ly - 34, 0, lw / m.w * 1.02, -2) }], 1000, SOFT);
+        await step(1020);
+        medTo([{ transform: bt(scx, ly + 18, 0, lw / m.w * .96, 4) }], 340, IN);
+        await step(320);
+        medTo([{ transform: bt(scx, ly + 7, 0, lw / m.w * .99, 1) }], 150, OUT);
+        A(med, [{ opacity: 1 }, { opacity: 0 }], 200, 'linear', 40);
+        await step(240);
       } else if (E.tray) {
         const [tx, ty, tw, th] = E.tray;
-        A(tray, [{ height: '0px' }, { height: th + 'px' }], 450, OUT, 500);
-        medTo([{ transform: bt(tx + tw / 2, ty + th / 2, 0, tw * .9 / m.w, 0) }], 1150, IO);
-        await step(1200);
-        medTo([{ transform: bt(tx + tw / 2, ty + th / 2, 0, tw * .9 / m.w, 70) }], 300, OUT);
-        await step(320);
-        A(tray, [{ height: th + 'px' }, { height: '0px' }], 480, IO);
-        medTo([{ transform: bt(tx + tw / 2, ty, 0, tw * .9 / m.w, 70) }], 480, IO);
-        A(med, [{ opacity: 1 }, { opacity: 0 }], 300, 'linear', 200);
-        await step(560);
+        A(tray, [{ height: '0px' }, { height: th + 'px' }], 520, SOFT, 280);
+        spin(150, 1200);
+        medTo([{ transform: bt(tx + tw / 2, ty + th / 2, 0, tw * .9 / m.w, 0) }], 1150, SOFT);
+        await step(1180);
+        spin(70, 420);
+        medTo([{ transform: bt(tx + tw / 2, ty + th / 2, 0, tw * .9 / m.w, 18) }], 280, OUT);
+        await step(280);
+        A(tray, [{ height: th + 'px' }, { height: '0px' }], 520, SOFT);
+        medTo([{ transform: bt(tx + tw / 2, ty - 6, 0, tw * .88 / m.w, 18) }], 500, SOFT);
+        A(med, [{ opacity: 1 }, { opacity: 0 }], 280, 'linear', 220);
+        await step(540);
       } else {
-        medTo([{ transform: bt(scx, ly - 40, 0, lw / m.w * .95, 0) }], 1200, IO);
-        await step(1250);
-        medTo([{ transform: bt(scx, ly + 2, 0, lw / m.w * .95, 86) }], 500, IN);
-        A(med, [{ opacity: 1 }, { opacity: 0 }], 250, 'linear', 300);
-        await step(600);
+        spin(180, 1300);
+        medTo([{ transform: bt(scx, ly - 28, 0, lw / m.w * .96, -4) }], 1100, SOFT);
+        await step(1120);
+        medTo([{ transform: bt(scx, ly + 2, 0, lw / m.w * .94, 12) }], 420, IN);
+        A(med, [{ opacity: 1 }, { opacity: 0 }], 240, 'linear', 260);
+        await step(520);
       }
       // the machine answers
       if (disp) { disp.textContent = E.disp[6]; A(disp, [{ opacity: .25 }, { opacity: 1 }, { opacity: .5 }, { opacity: 1 }], 600, 'linear'); }
@@ -203,11 +211,17 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
       await step(650);
     }
 
-    // into the screen
+    // into the screen: a shutter blinks, then the camera settles on the gate
     const z = Math.max(innerWidth / (sw * base()), innerHeight / (sh * base())) * 1.03;
-    camTo(sx + sw / 2, sy + sh / 2, z, 1400, 'cubic-bezier(.7,0,.25,1)');
-    A(scr, [{ opacity: 0 }, { opacity: 1 }], 300, 'linear', 300);
-    A(intro, [{ opacity: 0 }, { opacity: 1 }], 200, 'linear', 300);
+    const bars = el.querySelectorAll('.gate i');
+    if (bars[0] && bars[1]) {
+      A(bars[0], [{ transform: 'scaleY(0)' }, { transform: 'scaleY(.22)' }, { transform: 'scaleY(0)' }], 860, SOFT, 140);
+      A(bars[1], [{ transform: 'scaleY(0)' }, { transform: 'scaleY(.22)' }, { transform: 'scaleY(0)' }], 860, SOFT, 140);
+    }
+    SFX.shutter();
+    camTo(sx + sw / 2, sy + sh / 2, z, 1680, 'cubic-bezier(.4,0,.14,1)');
+    A(scr, [{ opacity: 0, filter: 'brightness(2.1) blur(8px)' }, { opacity: 1, filter: 'brightness(1) blur(0px)' }], 820, SOFT, 360);
+    A(intro, [{ opacity: 0 }, { opacity: 1 }], 240, 'linear', 420);
     SFX.screen[era]?.();
     if (era === 'film') {
       const b = document.createElement('b'), ring = document.createElement('div'), sw2 = document.createElement('div');
