@@ -509,6 +509,12 @@ body.playing #bar:hover { opacity: 1; }
 #load .skip { position: absolute; right: 2.4rem; bottom: 1.6rem; }
 #load .glint { position: absolute; inset: -8%; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
   background: conic-gradient(from 200deg, transparent 0 60%, rgba(255,255,255,.7) 76%, transparent 88%); }
+#load .plate { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+#load .media.film .plate, #load .media.ld .plate, #load .media.dvd .plate, #load .media.br .plate, #load .media.k .plate { border-radius: 50%; }
+#load .hub { position: absolute; left: 50%; top: 50%; width: 34%; height: 34%; transform: translate(-50%, -50%); border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+#load .hub .gen, #load .hub img { width: 100%; height: 100%; object-fit: cover; }
+#load .tape-name { position: absolute; left: 9%; right: 9%; top: 8%; height: 16%; display: flex; align-items: center; font: 600 15px/1 Fraunces, Georgia, serif; color: #1c2744; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 #load .gate { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
 #load .gate i { position: absolute; left: 0; right: 0; height: 52%; background: #000; transform: scaleY(0); }
 #load .gate i:first-child { top: 0; transform-origin: top center; }
