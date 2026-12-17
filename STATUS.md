@@ -276,15 +276,13 @@ In the packed app on a throwaway `PROJECTOR_DATA`, against real services (14 che
 
 ## Next
 
-Phase 2's software that does not need a television is done. Still open, and it needs a real 4K/HDR display:
+Phase 2 is done for this machine. Nothing in it is waiting on code.
 
-1. **Playback baseline.** Measure idle vs playing RAM, GPU, and dropped frames on that display (`diag.txt`
-   records `current-vo`, `hwdec-current`, `dropped-frames`, `video-sync`). Not started here.
-2. **True exclusive fullscreen HDR**, only if that measurement shows the overlay still tone-maps. Not started
-   here. The overlay model cannot do exclusive-mode passthrough without a display to prove it.
-
-Later: signed NSIS wizard / updater; final era-cover art pass in `projector-app/ui/era/`. A second monitor was
-not available to watch a move or resize during playback.
+Later, when there is a 4K/HDR display: a playback baseline (idle versus playing RAM, GPU, and dropped frames;
+`diag.txt` already records `current-vo`, `hwdec-current`, `dropped-frames`, `video-sync`), then true exclusive
+fullscreen HDR only if that measurement shows the overlay still tone-maps. There is no such display here, so
+neither was started. Also later: a signed NSIS wizard / updater, and the final era-cover art pass in
+`projector-app/ui/era/`. A second monitor was not available to watch a move or resize during playback.
 
 ## How we work
 
