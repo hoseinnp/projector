@@ -565,3 +565,19 @@ body.playing #bar:hover { opacity: 1; }
 .intro.k { background: radial-gradient(circle, #fff6e0, #6a4020 50%, #000); }
 .track-band { position: absolute; left: 0; right: 0; height: 14%; top: -20%; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .5) 0 1px, rgba(0, 0, 0, .3) 1px 3px); mix-blend-mode: screen; opacity: 0; }
 .detail.isshow .col { width: 46rem; }
+
+/* house light: the shelf, the directory, the detail poster, and the booth share the load's tungsten */
+.rail::before { content: ''; position: absolute; left: 3.2rem; top: -1rem; width: 20rem; bottom: 0; pointer-events: none; z-index: 1;
+  background: radial-gradient(closest-side at 46% 42%, rgba(255, 196, 120, .28), transparent 72%); }
+.rail::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1.35rem; z-index: 4; pointer-events: none;
+  background: url(../print/media/shelf-lip.webp) 50% 35% / cover;
+  box-shadow: 0 -.35rem 1.1rem rgba(0, 0, 0, .55); }
+.card { filter: brightness(.5) saturate(.8); }
+.card.on { filter: brightness(1.05) saturate(1.05); box-shadow: 0 0 2.8rem rgba(255, 186, 110, .32), 0 1.5rem 2.2rem -.7rem rgba(0, 0, 0, .9); }
+#dir .board::before { content: ''; position: absolute; left: 10%; right: 10%; top: -4rem; bottom: -4rem; pointer-events: none; z-index: -1;
+  background: radial-gradient(closest-side, rgba(255, 186, 110, .2), transparent 72%); }
+#dir .stop.on { background: linear-gradient(90deg, rgba(255, 196, 130, .16), transparent 72%); }
+.room.detail .poster { box-shadow: 0 0 3.2rem rgba(255, 176, 96, .22), 0 3rem 6rem -1rem rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 255, 255, .06); }
+.room.detail::after { content: ''; position: absolute; right: 6.2rem; top: 42.15rem; width: 24.6rem; height: 1.05rem; pointer-events: none; z-index: 3;
+  background: url(../print/media/shelf-lip.webp) 50% 40% / cover;
+  box-shadow: 0 .4rem 1.2rem rgba(0, 0, 0, .45); }
