@@ -45,7 +45,8 @@ finished or a new one comes up.
   that can be replaced file for file (its README says how). **Default art, pending idinkhosravian's final pass.**
 - **Library.** Kodi-style folders on several drives, NFO files and local artwork, messy file names cleaned up.
   The scan keeps the containers and elementary streams a home library actually uses (including disc images)
-  and leaves out subtitles, pictures, playlists, archives, and audio-only files.
+  and leaves out subtitles, pictures, playlists, archives, and audio-only files. A series sent to the screen
+  carries counts and the next episode, not every episode body. The detail screen loads that list when it opens.
 - **Metadata.** TMDB with the user's own key, cached locally so it shows offline.
 - **Clear logos and Find cover.** With the user's own Fanart.tv personal key (Booth, Lens panel), Fetch details
   saves each title's clear logo and clear art (English first, then textless, then most liked; HD first) beside the
@@ -117,6 +118,8 @@ finished or a new one comes up.
   - With libmpv, Play opens every file the scan indexed, including `.iso` and `.img`. Without the DLL, the
     page player only tries mp4, m4v, mkv, webm, mov, and ogv; anything else goes to the user's own player.
     WebView2 video has no AC3/E-AC3 sound.
+  - While a film is open, the video window is fitted again when the app is moved, resized, focused, or its
+    DPI changes. A second monitor was not in the room to check that.
   - Or the user's own player, followed by a "Finished it?" prompt.
   - Resume, 90% counts as watched, next-episode card, sidecar and embedded subtitles.
   - Audio and subtitle menu: a dim panel over the picture with two columns, Audio and Subtitles (with Off).
@@ -273,15 +276,15 @@ In the packed app on a throwaway `PROJECTOR_DATA`, against real services (14 che
 
 ## Next
 
-Phase 2 is underway. Remaining:
+Phase 2's software that does not need a television is done. Still open, and it needs a real 4K/HDR display:
 
-1. **Playback baseline on a real 4K/HDR display.** Measure idle vs playing RAM, GPU, dropped frames (`diag.txt`
-   now records `current-vo`, `hwdec-current`, `dropped-frames`, `video-sync`).
-2. **True exclusive fullscreen HDR** if overlay compositing still tone-maps on the user's display.
-3. **Hot JS state for 10k+ titles** (lazy episode lists) if a large library stutters in browse rooms.
-4. **Multi-monitor** move/resize during playback, checked on real hardware.
+1. **Playback baseline.** Measure idle vs playing RAM, GPU, and dropped frames on that display (`diag.txt`
+   records `current-vo`, `hwdec-current`, `dropped-frames`, `video-sync`). Not started here.
+2. **True exclusive fullscreen HDR**, only if that measurement shows the overlay still tone-maps. Not started
+   here. The overlay model cannot do exclusive-mode passthrough without a display to prove it.
 
-Later: signed NSIS wizard / updater; final era-cover art pass in `projector-app/ui/era/`.
+Later: signed NSIS wizard / updater; final era-cover art pass in `projector-app/ui/era/`. A second monitor was
+not available to watch a move or resize during playback.
 
 ## How we work
 

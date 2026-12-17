@@ -476,7 +476,7 @@ body.playing #bar:hover { opacity: 1; }
 #load .tray { position: absolute; height: 0; background: linear-gradient(180deg, #111114, #222228); box-shadow: 0 2px 4px rgba(0, 0, 0, .8); border-radius: 0 0 2px 2px; }
 #load .glowdot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #3f8cff; box-shadow: 0 0 12px 4px #3f8cff; opacity: 0; }
 #load .shelf { position: absolute; left: 0; width: 1600px; }
-#load .plank { position: absolute; left: -40px; right: -40px; height: 26px; background: linear-gradient(180deg, #3a2618, #1c120a); box-shadow: 0 10px 30px rgba(0, 0, 0, .8); }
+#load .plank { position: absolute; left: -40px; right: -40px; height: 26px; background: url(../print/media/shelf-lip.webp) 50% 38% / cover; box-shadow: 0 10px 30px rgba(0, 0, 0, .8); }
 #load .spine { position: absolute; bottom: 26px; }
 /* spines, on the shelf and on the side of the box: printed card or a case seen edge-on */
 #load .pk-sp { overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 8px 0;

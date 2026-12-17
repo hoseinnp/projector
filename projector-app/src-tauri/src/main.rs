@@ -92,12 +92,27 @@ fn allow_dirs(app: &AppHandle, d: &Data) {
 }
 
 fn snapshot(d: &Data) -> Snapshot {
-    let mut items = d.items.clone();
     let t = now();
-    for it in items.iter_mut().filter(|i| !i.absent.is_empty()) {
-        library::classify(it, t);
-    }
+    let items = d.items.iter().map(|it| library::for_screen(it, t)).collect();
     Snapshot { settings: d.settings.clone(), items, art_dir: d.dir.join("art").to_string_lossy().into_owned(), trakt: d.trakt.view() }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ShowEpisodes {
+    episodes: Vec<library::Episode>,
+    absent: Vec<library::Absent>,
+}
+
+/// The episode list for one series, loaded when its detail screen opens.
+#[tauri::command]
+fn show_episodes(state: State<AppState>, id: String) -> Result<ShowEpisodes, String> {
+    let d = state.0.lock().unwrap();
+    let mut it = d.items.iter().find(|i| i.id == id).cloned().ok_or_else(|| "That title is not in the library.".to_string())?;
+    if !it.absent.is_empty() {
+        library::classify(&mut it, now());
+    }
+    Ok(ShowEpisodes { episodes: it.episodes, absent: it.absent })
 }
 
 #[tauri::command]
@@ -401,7 +416,7 @@ fn main() {
             app.manage(AppState(Mutex::new(d)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_state, set_settings, pick_folder, scan_library, set_watch_state, play, open_in_app, set_progress, player_scrobble, subtitles, diag, start_query, mpv_available, mpv_open, mpv_command, mpv_set, mpv_get, mpv_close, reveal, fetch_metadata, tmdb_search, tmdb_fix, ask_library, cover_search, cover_apply, trakt_connect, trakt_disconnect, trakt_sync, trakt_rate])
+        .invoke_handler(tauri::generate_handler![get_state, set_settings, pick_folder, scan_library, show_episodes, set_watch_state, play, open_in_app, set_progress, player_scrobble, subtitles, diag, start_query, mpv_available, mpv_open, mpv_command, mpv_set, mpv_get, mpv_close, reveal, fetch_metadata, tmdb_search, tmdb_fix, ask_library, cover_search, cover_apply, trakt_connect, trakt_disconnect, trakt_sync, trakt_rate])
         .run(tauri::generate_context!())
         .expect("error while running Projector");
 }

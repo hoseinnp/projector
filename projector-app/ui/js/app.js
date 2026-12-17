@@ -237,8 +237,9 @@ const long = t => t.length > 24 ? ' long' : '';
 function metaLine(it) {
   const bits = [];
   if (it.kind === 'show') {
-    const seasons = new Set(it.episodes.map(e => e.season)).size, n = nextUp(it);
-    bits.push(`<b>${seasons} season${seasons === 1 ? '' : 's'}</b>`, `${it.episodes.length} episodes`);
+    const seasons = it.seasonCount || new Set((it.episodes || []).map(e => e.season)).size, n = nextUp(it);
+    const count = it.episodeCount || (it.episodes || []).length;
+    bits.push(`<b>${seasons} season${seasons === 1 ? '' : 's'}</b>`, `${count} episodes`);
     if (n && it.state === 'started') bits.push(`Next <b>${epCode(n)}</b>`);
   } else {
     if (it.year) bits.push(`<b>${it.year}</b>`);
@@ -554,9 +555,17 @@ browse('eras', 'Eras and years', '#08070a', () => Object.keys(ERA).filter(e => e
 room('detail', {
   name: 'Details', season: 0,
   build() { this.el.innerHTML = `<div class="bg"><div class="base"></div><img alt=""><img alt=""><div class="tint"></div><div class="scrim"></div></div><div class="body"></div><div class="vig"></div>${hints([['Enter', 'Choose'], ['Space', 'Play'], ['Esc', 'Back']])}`; },
-  enter(arg, back) {
+  async enter(arg, back) {
     const it = byId(arg?.id) || arg || L.items[0];
     if (!it) return;
+    if (it.kind === 'show' && !(it.episodes || []).length && it.episodeCount > 0 && !it._epsFull) {
+      try {
+        const pack = await api.showEpisodes(it.id);
+        it.episodes = pack.episodes || [];
+        it.absent = pack.absent || [];
+        it._epsFull = true;
+      } catch (e) { toast(String(e)); }
+    }
     if (!back || this.dirty || this.it !== it) { if (this.it !== it) { this.season = null; this.peek = false; this.seen = new Set(); } this.it = it; this.render(); }
   },
   shown() { if (!this.el.contains(document.activeElement)) $('.btn.play', this.el)?.focus({ preventScroll: true }); },
@@ -568,10 +577,11 @@ room('detail', {
     backdrop($('.bg', this.el), it);
     const people = [['Director', it.director], ['With', (it.cast || []).slice(0, 5).join(', ')], ['Studio', it.studio]].filter(p => p[1]);
     if (show && this.season == null) this.season = n ? n.season : it.episodes[0]?.season || 1;
+    const epCount = it.episodeCount || it.episodes.length;
     const seasons = show ? [...new Set([...it.episodes, ...(it.absent || [])].map(e => e.season))].sort((a, b) => a - b) : [];
     $('.body', this.el).innerHTML = `<div class="col"><div class="kicker"><i></i>${show ? 'Series' : 'Film'} · ${esc(f.name)}</div>${badge(it)}
       ${titleHTML(it, f)}${it.tagline ? `<p class="tag">${esc(it.tagline)}</p>` : ''}
-      <div class="meta">${[it.year, !show && runtime(it.runtime), it.rating && '★ ' + it.rating.toFixed(1), it.mpaa, it.resolution, show && `${it.episodes.length} episodes`, onWatchlist(it) && 'On your watchlist'].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}${[['IMDb', it.imdbRating], ['RT', it.rtRating], ['MC', it.mcRating]].filter(x => x[1]).map(([k, v]) => `<span class="score"><small>${k}</small>${esc(v)}</span>`).join('')}</div>
+      <div class="meta">${[it.year, !show && runtime(it.runtime), it.rating && '★ ' + it.rating.toFixed(1), it.mpaa, it.resolution, show && `${epCount} episodes`, onWatchlist(it) && 'On your watchlist'].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}${[['IMDb', it.imdbRating], ['RT', it.rtRating], ['MC', it.mcRating]].filter(x => x[1]).map(([k, v]) => `<span class="score"><small>${k}</small>${esc(v)}</span>`).join('')}</div>
       ${it.plot ? `<p class="plot">${esc(it.plot)}</p>` : ''}
       ${people.length ? `<dl class="people">${people.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
       <div class="acts"><button class="btn play" data-a="play">${ICON.play}${show && n ? 'Play ' + epCode(n) : it.resume > 30 ? `Resume <small>${clock(it.resume)}</small>` : 'Play'}</button>
@@ -995,7 +1005,7 @@ room('booth', {
     $('#aiurl', this.el).value = s.aiUrl || 'https://api.openai.com/v1';
     $('#aimodel', this.el).value = s.aiModel || 'gpt-4.1-mini';
     $$('.switch', this.el).forEach(b => b.setAttribute('aria-checked', String(!!s[b.dataset.s])));
-    const eps = shows().reduce((n, i) => n + i.episodes.length, 0);
+    const eps = shows().reduce((n, i) => n + (i.episodeCount || (i.episodes || []).length), 0);
     this.renderTrakt();
     $('.stats', this.el).innerHTML = [[films().length, 'Films'], [shows().length, 'Series'], [eps, 'Episodes'], [L.items.filter(i => i.state === 'watched').length, 'Watched']].map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join('');
   },
@@ -1440,11 +1450,19 @@ const modal = {
   show(html) { this.ret = document.activeElement; this.open = true; const m = $('#modal'); m.innerHTML = html; m.classList.add('on'); if (motion()) m.firstElementChild.animate([{ opacity: 0, transform: 'translateY(1.4rem) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.16,1,.3,1)' }); $('button', m)?.focus({ preventScroll: true }); },
   close() { this.open = false; $('#modal').classList.remove('on'); $('#modal').innerHTML = ''; this.ret?.isConnected && this.ret.focus({ preventScroll: true }); },
 };
-function askFinished(id, epId) {
+async function askFinished(id, epId) {
   if (loading() || busy) return setTimeout(() => askFinished(id, epId), 500);
   const it = byId(id); if (!it) return;
-  const ep = epId ? it.episodes.find(e => e.id === epId) : null;
-  const eps = ep ? [...it.episodes].sort((a, b) => a.season - b.season || a.episode - b.episode) : [];
+  if (epId && !(it.episodes || []).length && it.episodeCount > 0) {
+    try {
+      const pack = await api.showEpisodes(it.id);
+      it.episodes = pack.episodes || [];
+      it.absent = pack.absent || [];
+      it._epsFull = true;
+    } catch (e) { /* the question still works without the list */ }
+  }
+  const ep = epId ? (it.episodes || []).find(e => e.id === epId) || (it.nextUp?.id === epId ? it.nextUp : null) : null;
+  const eps = ep && (it.episodes || []).length ? [...it.episodes].sort((a, b) => a.season - b.season || a.episode - b.episode) : [];
   const nx = ep ? eps[eps.indexOf(ep) + 1] : null;
   const f = FAM[famOf(it)];
   pending = null;
@@ -1457,7 +1475,18 @@ function askFinished(id, epId) {
     modal.close();
     if (a === 'no') return SFX.back();
     try { await api.watch(it.id, ep?.id, 'watched'); } catch (err) { return toast(String(err)); }
-    if (ep) { ep.state = 'watched'; it.state = it.episodes.every(x => x.state === 'watched') ? 'watched' : 'started'; } else it.state = 'watched';
+    if (ep) {
+      ep.state = 'watched';
+      if (!(it.episodes || []).some(e => e.id === ep.id) && it.episodeCount > 0) {
+        const pack = await api.showEpisodes(it.id);
+        it.episodes = pack.episodes || [];
+        it.absent = pack.absent || [];
+        const live = it.episodes.find(e => e.id === ep.id);
+        if (live) live.state = 'watched';
+        it._epsFull = true;
+      }
+      it.state = (it.episodes || []).length && (it.episodes || []).every(x => x.state === 'watched') ? 'watched' : 'started';
+    } else it.state = 'watched';
     SFX.done(); dirtyAll();
     if (cur.dirty) cur.render?.(true);
     if (a === 'next') playItem(it, nx);
