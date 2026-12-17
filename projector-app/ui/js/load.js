@@ -24,15 +24,16 @@ const camT = c => `scale(${base() * c.z}) translate(${800 - c.x}px,${450 - c.y}p
 
 // ---- the physical things (the box and its spines are in packaging.js) ----
 function media(era, it) {
-  const hub = `<div class="hub">${posterHTML(it, false)}</div>`;
-  const disc = (size, filter) => ({ w: size, h: size, html: `<img class="plate" src="print/media/disc-face.webp" alt="" style="filter:${filter}"><div class="glint"></div>${hub}` });
+  // the poster prints on the face; the photograph's own hole stays clear
+  const label = it.poster ? `<div class="label">${posterHTML(it, false)}</div>` : '';
+  const disc = (size, filter) => ({ w: size, h: size, html: `<img class="plate" src="print/media/disc-face.webp" alt="" style="filter:${filter}">${label}<div class="glint"></div>` });
   switch (era) {
     case 'film': return { w: 320, h: 320, html: `<img class="plate" src="print/media/film-reel.webp" alt="">` };
     case 'vhs': return { w: 240, h: 130, html: `<img class="plate" src="print/media/vhs-cassette.webp" alt=""><div class="tape-name">${esc(it.title)}</div>` };
-    case 'ld': return disc(300, 'saturate(1.35) contrast(1.04)');
-    case 'dvd': return disc(240, 'saturate(.9) contrast(1.06)');
-    case 'br': return disc(240, 'saturate(1.15) hue-rotate(18deg) contrast(1.08)');
-    default: return disc(240, 'saturate(1.2) sepia(.28) contrast(1.05)');
+    case 'ld': return disc(300, 'saturate(1.12) contrast(1.04)');
+    case 'dvd': return disc(240, 'saturate(.94) contrast(1.03)');
+    case 'br': return disc(240, 'saturate(1.04) hue-rotate(8deg) contrast(1.04)');
+    default: return disc(240, 'saturate(1.02) sepia(.16) contrast(1.03)');
   }
 }
 const CAM = { vhs: 2, ld: 1.7, dvd: 2, br: 2.2, k: 2.2 };
@@ -56,16 +57,28 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
   const { w, h, d } = E.box, PL = E.shelfY;
   const pic = it.fanart ? `<img class="pic" src="${art(it.fanart)}" alt="">` : it.poster ? `<img class="pic" src="${art(it.poster)}" alt="" style="object-fit:contain;background:#000">` : `<div class="pic" style="position:absolute;inset:0">${posterHTML(it, false)}</div>`;
   const [sx, sy, sw, sh, sr] = E.screen;
-  // spines either side of the chosen one, printed like other titles from the same era
-  let spines = '', x = 800 - d / 2 - 4, k = 0;
-  const sibs = titles.map(t => typeof t === 'string' ? { title: t, acc: '#666' } : t).filter(t => t.title !== it.title);
-  const shelfSpine = (x0, i) => {
-    const s = sibs[i % Math.max(1, sibs.length)] || { title: '', acc: '#666' }, c = spine(era, s, d, i), hh = era === 'vhs' ? h * (.93 + (i * 37 % 8) / 100) : h;
+  // neighbors with a real title sit beside the one you picked; the rest of the row is quiet cases, never the same title stamped across the shelf
+  const tones = ['#1a2744', '#3a1218', '#1c1c1e', '#2a2418', '#14261c', '#2c1a28', '#241810', '#121820'];
+  const seen = new Set(), unique = [];
+  for (const raw of titles) {
+    const s = typeof raw === 'string' ? { title: raw, acc: '#666' } : raw;
+    const key = (s.title || '').trim().toLowerCase();
+    if (!key || key === (it.title || '').trim().toLowerCase() || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(s);
+  }
+  const left = [], right = [];
+  unique.forEach((s, i) => (i % 2 ? right : left).push(s));
+  const quiet = i => ({ title: '', acc: tones[i % tones.length], poster: '' });
+  const pickSpine = (side, i) => side[i] || quiet(i * 3 + side.length);
+  const shelfSpine = (x0, s, i) => {
+    const c = spine(era, s, d, i), hh = era === 'vhs' ? h * (.93 + (i * 37 % 8) / 100) : h;
     return `<div class="spine pk-sp ${era}" style="left:${x0}px;top:${PL - hh}px;width:${d}px;height:${hh}px;${c.style}">${c.html}</div>`;
   };
-  while (x > -80) { x -= d + 4; spines += shelfSpine(x, k++); }
-  x = 800 + d / 2 + 4;
-  while (x < 1680) { spines += shelfSpine(x, k++); x += d + 4; }
+  let spines = '', x = 800 - d / 2 - 4, n = 0;
+  while (x > -80) { x -= d + 4; spines += shelfSpine(x, pickSpine(left, n), n); n++; }
+  x = 800 + d / 2 + 4; n = 0;
+  while (x < 1680) { spines += shelfSpine(x, pickSpine(right, n), n + 40); x += d + 4; n++; }
   const m = media(era, it), under = era === 'vhs' || era === 'ld';
   const mediaEl = `<div class="media ${era}" style="left:${-m.w / 2}px;top:${-m.h / 2}px;width:${m.w}px;height:${m.h}px">${m.html}</div>`;
   const sp = spine(era, spineInfo(it), d);
@@ -81,6 +94,7 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
       ${under ? mediaEl : ''}
       <div class="box" style="left:${-w / 2}px;top:${-h / 2}px;width:${w}px;height:${h}px">
         <div class="k" style="transform:translateZ(${-d / 2}px) rotateY(180deg)${era === 'film' ? ';border-radius:50%' : ''}"></div>
+        ${(era === 'dvd' || era === 'br' || era === 'k') ? `<div class="well" style="transform:translateZ(${d / 2 - 1}px)"></div>` : ''}
         <div class="s pk-sp ${era}" style="width:${d}px;margin-left:${-d / 2}px;transform:rotateY(-90deg) translateZ(${w / 2}px);${sp.style}">${sp.html}</div>
         ${front(era, it).replace('class="f" style="', `class="f" style="transform:translateZ(${d / 2}px);`)}
       </div>
@@ -95,7 +109,8 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
     face = box.querySelector('.f'), med = el.querySelector('.media'), cap = el.querySelector('.cap'), black = el.querySelector('.black'),
     scr = el.querySelector('.scr'), intro = el.querySelector('.intro'), picEl = scr.querySelector('.pic'), disp = el.querySelector('.disp'),
     tray = el.querySelector('.tray'), dot = el.querySelector('.glowdot'), beam = el.querySelector('.beam'), band = el.querySelector('.track-band');
-  let cam = { x: 800, y: 450, z: 1 };
+  const OPEN = { film: [800, 560, 1.38], vhs: [800, 540, 1.36], ld: [800, 600, 1.42], dvd: [800, 600, 1.48], br: [800, 580, 1.44], k: [800, 570, 1.4] };
+  let cam = { x: OPEN[era][0], y: OPEN[era][1], z: OPEN[era][2] };
   const camTo = (x, y, z, dur, ease = IO) => { const from = camT(cam); cam = { x, y, z }; return A(world, [{ transform: from }, { transform: camT(cam) }], dur, ease); };
   world.style.transform = camT(cam);
 
@@ -107,10 +122,9 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
   const boxTo = (t, dur, ease = OUT, delay = 0) => { const a = A(box, [{ transform: boxT }, { transform: t }], dur, ease, delay); boxT = t; return a; };
   const medTo = (frames, dur, ease = OUT, delay = 0) => { const a = A(med, [{ transform: medT }, ...frames], dur, ease, delay); medT = frames[frames.length - 1].transform; return a; };
   const SOFT = 'cubic-bezier(.22,.8,.24,1)';
-  const spin = (deg, dur, delay = 0) => {
-    const g = med.querySelector('.glint'), plate = med.querySelector('.plate');
+  const glint = (deg, dur, delay = 0) => {
+    const g = med.querySelector('.glint');
     if (g) A(g, [{ rotate: '0deg' }, { rotate: deg + 'deg' }], dur, 'linear', delay);
-    if (plate && !med.classList.contains('vhs') && !med.classList.contains('film')) A(plate, [{ rotate: '0deg' }, { rotate: (deg * .35) + 'deg' }], dur, 'linear', delay);
   };
 
   try {
@@ -128,6 +142,7 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
     boxTo(bt(800, boxY - 70, 90), 320, OUT);
     await step(300);
     boxTo(bt(800, 400, -6, ps, 4), 1000, OUT);
+    camTo(800, 450, 1.18, 1000);
     A(shelf, [{ opacity: 1, filter: 'none' }, { opacity: .35, filter: 'blur(4px)' }], 900);
     A(cap, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], 700, OUT, 450);
     await step(900);
@@ -143,26 +158,34 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
       medTo([{ transform: bt(800, 400, 0, ms, 0) }, { transform: bt(820, 390, -6, ms * 1.04, 8) }], 900, IO);
       A(med, [{ rotate: '90deg' }, { rotate: '0deg' }], 800, IO, 250);
     } else if (era === 'ld') {
-      medTo([{ transform: bt(800, 150, 0, ms) }], 800, OUT);
-      A(med, [{ rotate: '0deg' }, { rotate: '40deg' }], 1900, IO);
-      await step(800);
+      // the disc slides up out of the jacket, catches its edge, then lies flat
+      medTo([{ transform: bt(800, 240, 0, ms, 54) }, { transform: bt(800, 170, 0, ms * 1.04, 6) }], 900, OUT);
+      await step(940);
       boxTo(bt(800, 900, 0, ps, 18), 800, IN);
       A(box, [{ opacity: 1 }, { opacity: 0 }], 400, 'linear', 400);
-      medTo([{ transform: bt(800, 400, 0, ms) }], 900, IO, 200);
+      medTo([{ transform: bt(800, 400, 0, ms) }], 800, IO, 160);
     } else if (era === 'film') {
       A(face, [{ transform: `translateZ(${d / 2}px)` }, { transform: `translateZ(${d / 2 + 60}px) translateY(-520px) rotate(24deg)` }], 800, IN);
       A(med, [{ opacity: 0 }, { opacity: 1 }], 300, 'linear', 120);
       boxTo(bt(800, 900, 0, ps, 25), 800, IN, 500);
       medTo([{ transform: bt(800, 400, 0, ms) }, { transform: bt(800, 380, 0, ms * 1.05) }], 900, IO);
     } else {
+      // keep case: the cover hinges open, the disc is already on the hub, then it lifts and you see how thin it is
       face.style.transformOrigin = 'left center';
-      A(face, [{ transform: `translateZ(${d / 2}px) rotateY(0deg)` }, { transform: `translateZ(${d / 2}px) rotateY(-155deg)` }], 700, IO);
-      A(med, [{ opacity: 0 }, { opacity: 1 }], 400, 'linear', 250);
-      medTo([{ transform: bt(800, 400, 0, ms * .92) }, { transform: bt(800, 360, 0, ms, 12) }], 900, IO, 200);
-      boxTo(bt(800, 900, 0, ps, 25), 800, IN, 600);
-      A(box, [{ opacity: 1 }, { opacity: 0 }], 400, 'linear', 900);
+      const fit = (w * 0.84 * ps) / m.w;
+      const seated = bt(800, 400, 0, fit, 0, 6);
+      medT = seated;
+      med.style.transform = seated;
+      A(face, [{ transform: `translateZ(${d / 2}px) rotateY(0deg)` }, { transform: `translateZ(${d / 2}px) translateX(${-Math.round(w * 0.78)}px) rotateY(-56deg)` }], 860, IO);
+      A(med, [{ opacity: 0 }, { opacity: 1 }], 260, 'linear', 340);
+      medTo([
+        { transform: bt(800, 348, 0, fit * 1.03, 64, 30) },
+        { transform: bt(800, 300, 0, fit * 1.1, 5, 48) },
+      ], 860, IO, 880);
+      boxTo(bt(1120, 980, -16, ps * .88, 12), 740, IN, 1080);
+      A(box, [{ opacity: 1 }, { opacity: 0 }], 360, 'linear', 1320);
     }
-    await step(1100);
+    await step(era === 'dvd' || era === 'br' || era === 'k' ? 1780 : era === 'ld' ? 1500 : 1100);
 
     // into the machine
     A(shelf, [{ opacity: .35 }, { opacity: 0 }], 400, 'linear');
@@ -188,24 +211,30 @@ export async function playSequence(it, ep, { laserdisc, motion, launch, titles =
         await step(240);
       } else if (E.tray) {
         const [tx, ty, tw, th] = E.tray;
-        A(tray, [{ height: '0px' }, { height: th + 'px' }], 520, SOFT, 280);
-        spin(150, 1200);
-        medTo([{ transform: bt(tx + tw / 2, ty + th / 2, 0, tw * .9 / m.w, 0) }], 1150, SOFT);
-        await step(1180);
-        spin(70, 420);
-        medTo([{ transform: bt(tx + tw / 2, ty + th / 2, 0, tw * .9 / m.w, 18) }], 280, OUT);
-        await step(280);
-        A(tray, [{ height: th + 'px' }, { height: '0px' }], 520, SOFT);
-        medTo([{ transform: bt(tx + tw / 2, ty - 6, 0, tw * .88 / m.w, 18) }], 500, SOFT);
-        A(med, [{ opacity: 1 }, { opacity: 0 }], 280, 'linear', 220);
-        await step(540);
-      } else {
-        spin(180, 1300);
-        medTo([{ transform: bt(scx, ly - 28, 0, lw / m.w * .96, -4) }], 1100, SOFT);
-        await step(1120);
-        medTo([{ transform: bt(scx, ly + 2, 0, lw / m.w * .94, 12) }], 420, IN);
-        A(med, [{ opacity: 1 }, { opacity: 0 }], 240, 'linear', 260);
+        const cx = tx + tw / 2, cy = ty + th / 2, fit = tw * 0.9 / m.w;
+        // arrive above the tray at the tray's size, then lower onto the spindle
+        A(tray, [{ height: '0px' }, { height: th + 'px' }], 460, SOFT, 160);
+        glint(50, 900, 180);
+        medTo([{ transform: bt(cx, cy - 34, 0, fit * 1.02, 24) }], 800, IO);
+        await step(820);
+        // lay the disc flat on the tray, so it reads as a disc and not a coin hanging under the slot
+        medTo([{ transform: bt(cx, cy - 1, 0, fit, 66) }], 500, SOFT);
         await step(520);
+        medTo([{ transform: bt(cx, cy, 0, fit, 68) }], 120, OUT);
+        await step(140);
+        A(tray, [{ height: th + 'px' }, { height: '0px' }], 480, SOFT);
+        medTo([{ transform: bt(cx, ty - 2, 0, fit * .96, 72) }], 460, SOFT);
+        A(med, [{ opacity: 1 }, { opacity: 0 }], 200, 'linear', 260);
+        await step(500);
+      } else {
+        // slot-load: turn the disc edge-on and slide it in
+        const fit = lw / m.w * 1.25;
+        glint(36, 800);
+        medTo([{ transform: bt(scx, ly - 22, 0, fit, 72) }], 760, SOFT);
+        await step(780);
+        medTo([{ transform: bt(scx, ly + 2, 0, fit * .84, 78) }], 320, IN);
+        A(med, [{ opacity: 1 }, { opacity: 0 }], 160, 'linear', 170);
+        await step(380);
       }
       // the machine answers
       if (disp) { disp.textContent = E.disp[6]; A(disp, [{ opacity: .25 }, { opacity: 1 }, { opacity: .5 }, { opacity: 1 }], 600, 'linear'); }
