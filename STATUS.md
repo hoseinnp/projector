@@ -8,7 +8,7 @@ finished or a new one comes up.
 - **App shell.** Full-screen rooms (Movies, TV, Moods, Eras and years, Continue, Surprise me, Booth), film detail
   screen, era load sequence (reel, VHS, LaserDisc, DVD, Blu-ray, 4K), UI sounds. The load is a camera move:
   the case comes off the shelf, a photographed cassette or disc (the disc is the same plate, graded per era) settles into the machine, a real shutter click plays, and the picture takes the frame. With Motion off it goes straight to playback. Works with mouse, keyboard and
-  Xbox controller.
+  Xbox controller. Movies, the directory, the detail poster, and the Booth share that tungsten: a wood lip under the shelf and under the one-sheet, a warm pool on the focused title.
 - **Lens room cut.** Rooms change with one camera move: the whole frame pushes in, blurs and dips through a soft
   black beat with a warm leak at the edges, then the next room clears as the light returns (0.92 s). Going back
   is the same move in 0.46 s, lighter. With Motion off it is a 180 ms fade.
