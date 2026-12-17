@@ -9,6 +9,10 @@
   --read: Newsreader, 'Sitka Text', Georgia, serif;
   --mono: 'Cascadia Mono', 'Cascadia Code', Consolas, monospace;
   --out: cubic-bezier(.16, 1, .3, 1); --io: cubic-bezier(.65, 0, .35, 1); --spring: cubic-bezier(.34, 1.56, .64, 1);
+  /* the house print: one warm leak, one kraft sheet. Rooms reuse these; they do not invent a second light. */
+  --leak-a: radial-gradient(42% 55% at 12% 88%, rgba(255, 150, 50, .55), transparent 62%);
+  --leak-b: radial-gradient(28% 36% at 86% 12%, rgba(255, 70, 30, .28), transparent 58%);
+  --print-paper: url(../print/paper-fibre-kraft.webp);
   color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -57,14 +61,32 @@ body.web #bar .wb { display: none; }
 #stage { position: fixed; inset: 0; }
 /* the cut between rooms: above the stage, below the load sequence, title bar, prompts and grain */
 #lens { position: fixed; inset: 0; z-index: 50; display: none; pointer-events: none; opacity: 0;
-  background:
-    radial-gradient(42% 55% at 12% 88%, rgba(255, 150, 50, .55), transparent 62%),
-    radial-gradient(28% 36% at 86% 12%, rgba(255, 70, 30, .28), transparent 58%),
-    #000; }
+  background: var(--leak-a), var(--leak-b), #000; }
+/* the same leak, held in the room after the cut. Screen blend only adds light. */
+.room.movies .vig::after, .room.detail .vig::after, .room.booth::after, #dir::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: var(--leak-a), var(--leak-b); }
+.room.booth::after { z-index: 3; }
+#dir::after { z-index: 1; }
 .room { position: absolute; inset: 0; display: none; overflow: hidden; background: var(--room); }
 .room.on { display: block; }
 .bg, .bg > * { position: absolute; inset: 0; }
 .bg .base { background: radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--room) 55%, #fff 6%), var(--room) 55%, #050506); }
+/* Movies and the detail screen: the Booth's kraft, under the same dark wash as its panels.
+   The tooth stays on the type side. A backdrop on the right stays the picture. */
+.room.movies .bg .base, .room.detail .bg .base {
+  background:
+    radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--room) 86%, #140e0a), rgba(10, 8, 7, .93) 56%, rgba(6, 5, 5, .97)),
+    var(--print-paper) 0 0 / 18rem; }
+.room.movies .bg .scrim, .room.detail .bg .scrim {
+  background:
+    linear-gradient(90deg, rgba(14, 10, 8, .94) 0%, rgba(12, 9, 8, .78) 34%, rgba(8, 6, 5, .2) 70%, rgba(6, 5, 5, .5)),
+    linear-gradient(0deg, rgba(10, 8, 6, .96) 0%, rgba(8, 6, 5, .58) 36%, transparent 62%); }
+.room.movies .bg::after, .room.detail .bg::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: var(--print-paper) 0 0 / 18rem; opacity: .2; mix-blend-mode: multiply;
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 30%, transparent 56%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 30%, transparent 56%); }
 .bg img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.1s var(--io); }
 .bg img.on { opacity: 1; }
 .bg .tint { background: radial-gradient(80% 70% at 80% 30%, color-mix(in srgb, var(--tint) 30%, transparent), transparent 70%); mix-blend-mode: soft-light; transition: background 1s; }
@@ -132,7 +154,9 @@ body.web #bar .wb { display: none; }
 .room.eras .bg .scrim { background: linear-gradient(90deg, rgba(5, 5, 7, .86) 0%, rgba(5, 5, 7, .4) 40%, transparent 70%), linear-gradient(0deg, rgba(5, 5, 7, .97) 0%, rgba(5, 5, 7, .7) 40%, transparent 66%); }
 
 /* ---------- theater directory (overlay over the current room) ---------- */
-#dir { position: fixed; inset: 0; z-index: 55; display: none; background: rgba(5, 5, 8, .78); backdrop-filter: blur(22px) saturate(1.15); }
+#dir { position: fixed; inset: 0; z-index: 55; display: none; background: rgba(8, 6, 5, .74); backdrop-filter: blur(22px) saturate(1.15); }
+#dir::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: var(--print-paper) 0 0 / 22rem; opacity: .16; mix-blend-mode: overlay; }
 #dir.on { display: block; }
 #dir canvas.lf { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .85; }
 #dir .vig { z-index: 1; }
@@ -284,7 +308,9 @@ h1.logo.nologo { line-height: inherit; } h1.logo.nologo span { display: inline; 
 .surprise .plot { font-family: var(--read); font-variation-settings: 'opsz' 18, 'wght' 420; }
 
 /* ---------- booth ---------- */
-.room.booth { background: radial-gradient(90% 80% at 50% 0%, #1b1712, #08070a 70%); }
+.room.booth { background:
+  radial-gradient(90% 80% at 50% 0%, rgba(22, 18, 14, .9), rgba(8, 7, 10, .96) 70%),
+  var(--print-paper) 0 0 / 22rem; }
 .booth .head { position: absolute; left: 6rem; top: 5rem; }
 .booth .head h1 { font: 300 3rem/1 var(--disp); letter-spacing: .3em; text-transform: uppercase; margin-top: 1rem; }
 .rack { position: absolute; left: 6rem; right: 6rem; top: 13rem; bottom: 5rem; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, .85fr) minmax(0, 1.05fr); grid-template-rows: minmax(0, 1fr) auto; gap: 1.4rem; }
@@ -295,7 +321,7 @@ h1.logo.nologo { line-height: inherit; } h1.logo.nologo span { display: inline; 
 .panel .pair { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: .8rem; }
 .panel .pair input { min-width: 0; width: 100%; }
 .panel { position: relative; border-radius: .5rem; padding: 2rem 2rem 1.6rem; display: flex; flex-direction: column; gap: 1rem;
-  background: linear-gradient(180deg, rgba(28, 26, 32, .9), rgba(18, 17, 22, .94)), url(../print/paper-fibre-kraft.webp) 0 0 / 18rem;
+  background: linear-gradient(180deg, rgba(28, 26, 32, .9), rgba(18, 17, 22, .94)), var(--print-paper) 0 0 / 18rem;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 0 0 1px rgba(255, 255, 255, .04), 0 2rem 4rem -1rem rgba(0, 0, 0, .8); }
 .panel::before, .panel::after { content: ''; position: absolute; top: .8rem; width: .55rem; height: .55rem; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #57545e, #1a191e); }
 .panel::before { left: .8rem; } .panel::after { right: .8rem; }

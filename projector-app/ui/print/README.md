@@ -12,3 +12,5 @@ Small licensed pieces used by the rooms. Everything else (clicks, cuts, era draw
 | `fonts/Newsreader*.ttf` | Plots | SIL OFL 1.1, Production Type |
 
 Full texts: `LICENSE.txt` (textures), `fonts/Fraunces-OFL.txt`, `fonts/Newsreader-OFL.txt`.
+
+The kraft sheet and the warm leak are the room's light and material too: Movies, the detail screen, the Booth ground, and the theater directory use the same two, under a dark wash. The load sequence keeps its own dust, photographs, shutter and latch.
