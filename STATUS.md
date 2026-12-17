@@ -20,6 +20,10 @@ finished or a new one comes up.
   warm leak and that same kraft, under a dark wash. The directory stays a light field with the program board.
   TV and the other rooms are unchanged. No new type, no photographs of rooms, no extra effect pack. The load
   sequence's photographs, shutter, and latch are unchanged.
+- **Bringing print.** Agents that need a texture, a sound, a typeface, a photograph, or an effect follow
+  `.cursor/skills/bringing-print/SKILL.md` (`/bringing-print`). They search the public web and file one CC0,
+  public-domain, or SIL OFL piece the way the house print and the load recordings did, with the license note.
+  The skill does not add files and does not restyle rooms.
 - **No lobby room; theater directory.** The app opens on Continue if something is in progress, otherwise Movies
   (Booth when there is no library yet). Y / Start, or Esc from a root room, opens a full-screen directory overlay:
   Gate mark, light field, and a vertical program board of the seven stops. Choosing one lens-cuts into that room
@@ -131,6 +135,8 @@ Tested on a throwaway test library:
 - the fallback when the DLL is missing.
 
 House print in the rooms, in a browser on the built-in demo library (no posters, so the ground is the wash and the kraft): Movies, a film detail, a series detail, the Booth, and the directory opened with Esc. The warm leak sits low on the left and high on the right, the same pools as the lens cut. Kraft stays under the dark wash on the type side; it does not cover the right-hand picture. The directory is still the light field and the program board. Arrow keys move the Movies shelf and the directory. TV is unchanged. No page errors. Not checked in the packed app, or over a real library backdrop.
+
+Bringing print: the skill's paths match `projector-app/ui/print/` (`README.md`, `LICENSE.txt`, `fonts/*-OFL.txt`, `media/README.txt`, `media/SOUND-LICENSE.txt`, `projector.ogg`). No screen changed. `cargo test` is the Windows run on the pull request; it was not run on this machine.
 
 The lens cut and the theater directory, in a browser (Edge, the engine WebView2 uses) on the built-in demo library:
 
