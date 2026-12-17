@@ -5,6 +5,7 @@ finished or a new one comes up.
 
 ## Done
 
+- **Disc load.** A keep case opens on its hinge. The disc is a photograph of a real optical disc: the title's poster prints on the face and the center hole stays clear. It lowers onto the tray; a slot-loader takes it edge-on. The shelf beside it is other titles, then quiet cases, and the dust sits on the wood. LaserDisc slides out of its jacket the same way. Film and VHS keep their own plates.
 - **App shell.** Full-screen rooms (Movies, TV, Moods, Eras and years, Continue, Surprise me, Booth), film detail
   screen, era load sequence (reel, VHS, LaserDisc, DVD, Blu-ray, 4K), UI sounds. The load is a camera move:
   the case comes off the shelf, a photographed cassette or disc (the disc is the same plate, graded per era) settles into the machine, a real shutter click plays, and the picture takes the frame. With Motion off it goes straight to playback. Works with mouse, keyboard and
@@ -136,6 +137,8 @@ Tested on a throwaway test library:
 - the video window following the app when it is moved, resized and minimized;
 - end of file marks the title as watched;
 - the fallback when the DLL is missing.
+
+Disc load, in Edge on the demo library: a DVD shelf of different cases with the dust on the wood, the case facing you, the cover open and the disc on the hub, the disc lying in the tray, and a Blu-ray turned edge-on into the slot. A stand-in poster printed on the DVD face; a title with no poster shows the photograph alone. 4K uses the same tray move. No page errors. Not checked in the packed app.
 
 House print in the rooms, in a browser on the built-in demo library (no posters, so the ground is the wash and the kraft): Movies, a film detail, a series detail, the Booth, and the directory opened with Esc. The warm leak sits low on the left and high on the right, the same pools as the lens cut. Kraft stays under the dark wash on the type side; it does not cover the right-hand picture. The directory is still the light field and the program board. Arrow keys move the Movies shelf and the directory. TV is unchanged. No page errors. Not checked in the packed app, or over a real library backdrop.
 
