@@ -16,6 +16,10 @@ finished or a new one comes up.
   dust on the load shelf, kraft paper on the Booth panels, Fraunces for titles and Newsreader for plots
   (self-hosted, OFL), and an 8-second CC0 projector recording under the film load. Files live in
   `projector-app/ui/print/`.
+- **House print in the rooms.** Movies, the detail screen, the Booth, and the theater directory use that same
+  warm leak and that same kraft, under a dark wash. The directory stays a light field with the program board.
+  TV and the other rooms are unchanged. No new type, no photographs of rooms, no extra effect pack. The load
+  sequence's photographs, shutter, and latch are unchanged.
 - **No lobby room; theater directory.** The app opens on Continue if something is in progress, otherwise Movies
   (Booth when there is no library yet). Y / Start, or Esc from a root room, opens a full-screen directory overlay:
   Gate mark, light field, and a vertical program board of the seven stops. Choosing one lens-cuts into that room
@@ -125,6 +129,8 @@ Tested on a throwaway test library:
 - the video window following the app when it is moved, resized and minimized;
 - end of file marks the title as watched;
 - the fallback when the DLL is missing.
+
+House print in the rooms, in a browser on the built-in demo library (no posters, so the ground is the wash and the kraft): Movies, a film detail, a series detail, the Booth, and the directory opened with Esc. The warm leak sits low on the left and high on the right, the same pools as the lens cut. Kraft stays under the dark wash on the type side; it does not cover the right-hand picture. The directory is still the light field and the program board. Arrow keys move the Movies shelf and the directory. TV is unchanged. No page errors. Not checked in the packed app, or over a real library backdrop.
 
 The lens cut and the theater directory, in a browser (Edge, the engine WebView2 uses) on the built-in demo library:
 
